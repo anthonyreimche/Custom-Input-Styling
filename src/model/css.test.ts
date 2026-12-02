@@ -133,6 +133,34 @@ for (const p of PRESETS) {
   else assert.ok(css.length > 0, `${p.id} emits CSS`);
 }
 
+// ── vendor pseudo-elements ───────────────────────────────────────────────────
+// A browser drops a whole rule when any selector in its list is invalid there,
+// and Chromium rejects ::-moz-*, Gecko ::-webkit-*. Each such selector must
+// stand in a rule of its own, or the rest of the list never applies.
+
+{
+  const variants: Tweaks[] = [
+    ...PRESETS.map((p) => p.tweaks),
+    tweaks({ corners: "square", trackSize: 10, knob: "round", checkbox: "styled", focusZoom: "large" }),
+    tweaks({ corners: "pill", trackSize: 2, knob: "pointed" }),
+  ];
+  for (const t of variants) {
+    const css = compileCss(t, "");
+    for (const [, selector] of css.matchAll(/(?:^|\})\s*([^{}]+)\{/g)) {
+      if (!/::-(moz|webkit)-/.test(selector)) continue;
+      assert.ok(!selector.includes(","), `vendor pseudo-element shares a selector list: ${selector.trim()}`);
+    }
+  }
+}
+{
+  const css = compileCss(tweaks({ corners: "square" }), "");
+  has(css, ".sl-slider::-moz-range-track {\n  border-radius: 0;");
+}
+{
+  const css = compileCss(tweaks({ trackSize: 4 }), "");
+  has(css, ".sl-slider::-moz-range-track {\n  height: 4px;");
+}
+
 // ── braceBalance (the panel's only validation of custom CSS) ─────────────────
 
 assert.equal(braceBalance(""), 0);

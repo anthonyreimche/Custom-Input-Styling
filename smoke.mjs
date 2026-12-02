@@ -21,17 +21,24 @@ function stubUi() {
   const flex = (direction) => (p) =>
     h("div", { style: { display: "flex", flexDirection: direction, gap: p.gap ?? 8, ...p.style } }, p.children);
   return {
-    Button: (p) => h("button", { type: "button", onClick: p.onClick, disabled: p.disabled, title: p.title }, p.children),
+    Button: (p) =>
+      h(
+        "button",
+        { type: "button", onClick: p.onClick, disabled: p.disabled, title: p.title, style: p.style, "aria-hidden": p["aria-hidden"], tabIndex: p.tabIndex },
+        p.children,
+      ),
     Select: (p) =>
       h(
         "select",
-        { value: p.value, onChange: (e) => p.onChange(e.target.value), disabled: p.disabled, "aria-label": p.ariaLabel },
+        { value: p.value, onChange: (e) => p.onChange(e.target.value), disabled: p.disabled, "aria-label": p.ariaLabel, title: p.title },
         p.options.map((o) => h("option", { key: o.value, value: o.value, disabled: o.disabled }, o.label)),
       ),
     NumberInput: (p) =>
       h("input", { type: "number", value: p.value, onChange: (e) => p.onChange(Number(e.target.value)), disabled: p.disabled, "aria-label": p["aria-label"] }),
     TextArea: (p) =>
-      h("textarea", { value: p.value, onChange: (e) => p.onChange(e.target.value), rows: p.rows, placeholder: p.placeholder, "aria-label": p["aria-label"] }),
+      h("textarea", { value: p.value, onChange: (e) => p.onChange(e.target.value), rows: p.rows, placeholder: p.placeholder, "aria-label": p["aria-label"], title: p.title }),
+    Checkbox: (p) =>
+      h("label", { className: "kit-checkbox", title: p.title }, h("input", { type: "checkbox", checked: p.checked === true, readOnly: true }), p.label),
     Toggle: (p) => h("button", { type: "button", role: "switch", "aria-checked": p.checked, onClick: () => p.onChange(!p.checked) }, p.label),
     Field: (p) => h("div", null, p.label, p.children, p.hint),
     Section: (p) => h("section", null, h("h4", null, p.title), p.right, p.children),
@@ -42,7 +49,7 @@ function stubUi() {
   };
 }
 
-function makeApi({ withStylesheetApi = true, config } = {}) {
+function makeApi({ config } = {}) {
   const settings = new Map();
   if (config !== undefined) settings.set("config", config);
   const listeners = new Set();
@@ -54,6 +61,8 @@ function makeApi({ withStylesheetApi = true, config } = {}) {
     registered: null,
     sheets,
     registerSettings: (c) => (api.registered = c),
+    registerStylesheet: (c) => sheets.push(c),
+    unregisterStylesheet: (id) => sheets.push({ id, css: null }),
     settings: {
       get: (k, fb) => (settings.has(k) ? settings.get(k) : fb),
       // The app fires onChange for the writing window too.
@@ -73,10 +82,6 @@ function makeApi({ withStylesheetApi = true, config } = {}) {
         h("div", { className: "slider" }, h("label", null, p.label), h("input", { type: "range", value: p.value, readOnly: true })),
     },
   };
-  if (withStylesheetApi) {
-    api.registerStylesheet = (c) => sheets.push(c);
-    api.unregisterStylesheet = (id) => sheets.push({ id, css: null });
-  }
   return api;
 }
 
@@ -134,29 +139,44 @@ assert.equal(typeof mod.deactivate, "function", "exports deactivate()");
   mod.deactivate();
 }
 
-// A host without the stylesheet API: nothing applied, panel explains why.
-{
-  const api = makeApi({ withStylesheetApi: false, config: { preset: "soft" } });
-  assert.doesNotThrow(() => mod.activate(api));
-  assert.equal(api.sheets.length, 0);
-  assert.ok(api.registered, "settings section still registered");
-  assert.ok(render(api).includes("2.5.4"), "panel states the version requirement");
-  mod.deactivate();
-}
-
-// The panel renders across every preset, with the live preview.
-const LABELS = ["Preset", "Corners", "Slider knob", "Knob size", "Track thickness", "Checkboxes", "Focus zoom", "Custom CSS"];
+// The panel renders across every preset, with the live preview. Explanations
+// live in tooltips, never in help text inside the panel.
+const LABELS = [
+  "Preset", "Corners", "Slider knob", "Knob size (px)", "Track thickness (px)", "Checkboxes", "Focus zoom", "Custom CSS",
+];
+const textOutsideTags = (html) => html.replace(/<[^>]*>/g, " ");
 for (const preset of ["safelight", "classic", "precise", "soft"]) {
   const api = makeApi({ config: { version: 1, preset, overrides: {}, customCss: "" } });
   mod.activate(api);
   const html = render(api);
+  const text = textOutsideTags(html);
   for (const label of LABELS) assert.ok(html.includes(label), `${preset}: panel shows "${label}"`);
   assert.ok(html.includes('class="slider"'), `${preset}: preview renders the app Slider`);
-  assert.ok(!html.includes("modified"), `${preset}: no overrides, no modified marker`);
+  assert.ok(html.includes("<h4>Preview</h4>"), `${preset}: preview sits in a kit Section`);
+  assert.ok(html.includes('class="kit-checkbox"'), `${preset}: preview checkbox is the kit Checkbox`);
+  assert.ok(!/font-size/i.test(html), `${preset}: no inline type sizes in the panel`);
+  assert.ok(!text.includes("Restyle Safelight"), `${preset}: no help paragraph`);
+  assert.ok(!text.includes("Choosing a preset"), `${preset}: preset hint is not panel text`);
+  assert.ok(!text.includes("Applied live"), `${preset}: custom CSS hint is not panel text`);
+  assert.ok(!text.includes("modified"), `${preset}: no modified marker`);
+  assert.match(
+    html,
+    /<select[^>]*title="[^"]*Choosing a preset clears the tweaks; custom CSS is kept\."/,
+    `${preset}: preset picker tooltip`,
+  );
+  assert.match(html, /<textarea[^>]*title="Applied live, after the preset and tweaks\. Hooks: /, `${preset}: CSS tooltip`);
+  assert.ok(!html.includes("Back to the preset value"), `${preset}: no reset buttons without overrides`);
+  // The reset controls keep their space while hidden, so an override doesn't
+  // make its row taller or push the rows below it down.
+  const hiddenButtons = html.match(/<button[^>]*style="visibility:hidden"[^>]*>[^<]*<\/button>/g) ?? [];
+  assert.equal(hiddenButtons.filter((b) => b.includes("↺")).length, 6, `${preset}: every row reserves its reset button`);
+  assert.ok(hiddenButtons.some((b) => b.includes("Reset tweaks")), `${preset}: the section reserves Reset tweaks`);
+  assert.ok(hiddenButtons.every((b) => b.includes("aria-hidden=\"true\"") && b.includes("tabindex=\"-1\"")), `${preset}: reserved buttons are out of reach`);
+  assert.ok(!/brace/i.test(html), `${preset}: no brace warning for empty CSS`);
   mod.deactivate();
 }
 
-// Overrides and a broken custom CSS: modified marker, reset control, warning.
+// Overrides and a broken custom CSS: reset controls and the brace warning.
 {
   const api = makeApi({
     config: {
@@ -168,8 +188,13 @@ for (const preset of ["safelight", "classic", "precise", "soft"]) {
   });
   mod.activate(api);
   const html = render(api);
-  assert.ok(html.includes("modified"), "overrides show the modified marker");
   assert.ok(html.includes("Reset tweaks"), "overrides show the reset control");
+  assert.ok(!html.includes("visibility:hidden"), "with every tweak overridden, no reset control is hidden");
+  assert.equal(
+    html.split('title="Back to the preset value"').length - 1,
+    6,
+    "every overridden row has its own reset button",
+  );
   assert.ok(/brace/i.test(html), "unbalanced custom CSS shows a warning");
   assert.ok(latest(api).css.endsWith("button { color: red"), "the CSS is still applied");
   mod.deactivate();

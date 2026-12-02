@@ -257,7 +257,11 @@ function rule(selector, declarations) {
 }
 function cornersRules(corners) {
 	if (corners === "rounded") return [];
-	if (corners === "square") return [rule(`${PUSH_BUTTONS}, ${FIELDS}, .sl-select, .sl-segmented, .sl-slider-track, .sl-slider-fill, .sl-slider, .sl-slider::-moz-range-track`, { "border-radius": "0" }), rule(".sl-switch-track, .sl-switch-knob", { "border-radius": "2px" })];
+	if (corners === "square") return [
+		rule(`${PUSH_BUTTONS}, ${FIELDS}, .sl-select, .sl-segmented, .sl-slider-track, .sl-slider-fill, .sl-slider`, { "border-radius": "0" }),
+		rule(".sl-slider::-moz-range-track", { "border-radius": "0" }),
+		rule(".sl-switch-track, .sl-switch-knob", { "border-radius": "2px" })
+	];
 	return [rule(`${PUSH_BUTTONS}, ${FIELDS}, .sl-select, .sl-segmented`, { "border-radius": "9999px" })];
 }
 function knobShape(knob) {
@@ -298,7 +302,7 @@ function knobRules(knob, size, trackSize) {
 }
 function trackRules(size) {
 	if (size === STOCK.trackSize) return [];
-	return [rule(".sl-slider-track, .sl-slider, .sl-slider::-moz-range-track", { height: `${size}px` })];
+	return [rule(".sl-slider-track, .sl-slider", { height: `${size}px` }), rule(".sl-slider::-moz-range-track", { height: `${size}px` })];
 }
 function checkboxRules(checkbox, corners) {
 	if (checkbox === "native") return [];
@@ -379,21 +383,16 @@ let api;
 let ui;
 const CONFIG_KEY = "config";
 const STYLESHEET_ID = "com.safelight.input-styling.controls";
-/** The first Safelight release with api.registerStylesheet. */
-const REQUIRED_APP_VERSION = "2.5.4";
 function initRuntime(a) {
 	api = a;
 	React = a.react;
 	ui = a.ui;
 }
-function hasStylesheetApi() {
-	return typeof api.registerStylesheet === "function";
-}
 function getConfig() {
 	return sanitizeConfig(api.settings.get(CONFIG_KEY, null));
 }
 function applyStyles(config) {
-	api.registerStylesheet?.({
+	api.registerStylesheet({
 		id: STYLESHEET_ID,
 		css: compileCss(resolveTweaks(config), config.customCss)
 	});
@@ -417,12 +416,7 @@ function Preview() {
 	const [on, setOn] = React.useState(true);
 	const [amount, setAmount] = React.useState(50);
 	const { Slider } = api.components;
-	return /* @__PURE__ */ React.createElement(ui.Card, null, /* @__PURE__ */ React.createElement(ui.Stack, { gap: 8 }, /* @__PURE__ */ React.createElement("span", { style: {
-		fontSize: 10,
-		letterSpacing: "0.1em",
-		textTransform: "uppercase",
-		color: ui.tokens.textMuted
-	} }, "Preview"), /* @__PURE__ */ React.createElement(Slider, {
+	return /* @__PURE__ */ React.createElement(ui.Section, { title: "Preview" }, /* @__PURE__ */ React.createElement(ui.Card, null, /* @__PURE__ */ React.createElement(ui.Stack, { gap: 8 }, /* @__PURE__ */ React.createElement(Slider, {
 		label: "Exposure",
 		value: exposure,
 		min: -100,
@@ -431,18 +425,11 @@ function Preview() {
 	}), /* @__PURE__ */ React.createElement(ui.Row, {
 		gap: 12,
 		wrap: true
-	}, /* @__PURE__ */ React.createElement("label", { style: {
-		display: "inline-flex",
-		alignItems: "center",
-		gap: 6,
-		fontSize: 11,
-		color: ui.tokens.textSecondary,
-		cursor: "pointer"
-	} }, /* @__PURE__ */ React.createElement("input", {
-		type: "checkbox",
+	}, /* @__PURE__ */ React.createElement(ui.Checkbox, {
 		checked,
-		onChange: (e) => setChecked(e.target.checked)
-	}), "Checkbox"), /* @__PURE__ */ React.createElement(ui.Toggle, {
+		onChange: setChecked,
+		label: "Checkbox"
+	}), /* @__PURE__ */ React.createElement(ui.Toggle, {
 		checked: on,
 		onChange: setOn,
 		label: "Switch"
@@ -453,7 +440,7 @@ function Preview() {
 		value: amount,
 		onChange: setAmount,
 		"aria-label": "Sample number field"
-	}))));
+	})))));
 }
 //#endregion
 //#region src/ui/Preferences.tsx
@@ -467,28 +454,27 @@ const CSS_PLACEHOLDER = `/* e.g. a 12px round knob on every Develop slider */
   border-radius: 50%;
   background: var(--color-text-primary);
 }`;
-const text = (size, color) => ({
-	fontSize: size,
-	lineHeight: 1.45,
-	color,
-	margin: 0
-});
-function TweakRow({ label, overridden, children }) {
+function reserveWhen(hidden, title) {
+	return hidden ? {
+		style: { visibility: "hidden" },
+		"aria-hidden": true,
+		tabIndex: -1
+	} : { title };
+}
+function TweakRow({ label, overridden, onReset, children }) {
 	return /* @__PURE__ */ React.createElement("div", { style: {
-		display: "flex",
-		alignItems: "center",
-		gap: 8,
-		padding: "2px 0 2px 10px",
+		paddingLeft: 10,
 		borderLeft: `2px solid ${overridden ? ui.tokens.sliderFill : "transparent"}`
-	} }, /* @__PURE__ */ React.createElement("span", { style: {
-		width: 110,
-		flexShrink: 0,
-		fontSize: 11,
-		color: ui.tokens.textSecondary
-	} }, label), /* @__PURE__ */ React.createElement("div", { style: {
-		flex: 1,
-		minWidth: 0
-	} }, children));
+	} }, /* @__PURE__ */ React.createElement(ui.Field, { label: /* @__PURE__ */ React.createElement("span", { style: {
+		display: "inline-flex",
+		alignItems: "center",
+		gap: 6
+	} }, label, /* @__PURE__ */ React.createElement(ui.Button, {
+		size: "sm",
+		variant: "ghost",
+		onClick: onReset,
+		...reserveWhen(!overridden, "Back to the preset value")
+	}, "↺")) }, children));
 }
 function ChoiceRow({ tweakKey, config, onChange }) {
 	const labels = OPTION_LABELS[tweakKey];
@@ -503,7 +489,8 @@ function ChoiceRow({ tweakKey, config, onChange }) {
 	}))];
 	return /* @__PURE__ */ React.createElement(TweakRow, {
 		label: TWEAK_LABELS[tweakKey],
-		overridden: override !== void 0
+		overridden: override !== void 0,
+		onReset: () => onChange(void 0)
 	}, /* @__PURE__ */ React.createElement(ui.Select, {
 		value: override ?? FROM_PRESET,
 		onChange: (v) => onChange(CHOICES[tweakKey].find((choice) => choice === v)),
@@ -515,9 +502,10 @@ function NumberRow({ tweakKey, config, effective, disabled, onChange }) {
 	const override = config.overrides[tweakKey];
 	const { min, max } = RANGES[tweakKey];
 	return /* @__PURE__ */ React.createElement(TweakRow, {
-		label: TWEAK_LABELS[tweakKey],
-		overridden: override !== void 0
-	}, /* @__PURE__ */ React.createElement(ui.Row, { gap: 6 }, /* @__PURE__ */ React.createElement(ui.NumberInput, {
+		label: `${TWEAK_LABELS[tweakKey]} (px)`,
+		overridden: override !== void 0,
+		onReset: () => onChange(void 0)
+	}, /* @__PURE__ */ React.createElement(ui.NumberInput, {
 		value: effective[tweakKey],
 		min,
 		max,
@@ -526,15 +514,7 @@ function NumberRow({ tweakKey, config, effective, disabled, onChange }) {
 		disabled,
 		"aria-label": TWEAK_LABELS[tweakKey],
 		onChange
-	}), /* @__PURE__ */ React.createElement("span", { style: {
-		fontSize: 11,
-		color: ui.tokens.textMuted
-	} }, "px"), override !== void 0 && /* @__PURE__ */ React.createElement(ui.Button, {
-		size: "sm",
-		variant: "ghost",
-		title: "Back to the preset value",
-		onClick: () => onChange(void 0)
-	}, "↺")));
+	}));
 }
 function CustomCssEditor({ value, onCommit }) {
 	const [draft, setDraft] = React.useState(value);
@@ -554,14 +534,15 @@ function CustomCssEditor({ value, onCommit }) {
 		return () => clearTimeout(timer);
 	}, [draft, onCommit]);
 	const unbalanced = braceBalance(draft) !== 0;
-	return /* @__PURE__ */ React.createElement(ui.Section, { title: "Custom CSS" }, /* @__PURE__ */ React.createElement(ui.TextArea, {
+	return /* @__PURE__ */ React.createElement(ui.Section, { title: "Custom CSS" }, /* @__PURE__ */ React.createElement(ui.Field, { hint: unbalanced ? /* @__PURE__ */ React.createElement("span", { style: { color: ui.tokens.warning } }, "Unbalanced braces — the CSS is applied as far as the browser can parse it.") : void 0 }, /* @__PURE__ */ React.createElement(ui.TextArea, {
 		value: draft,
 		onChange: setDraft,
 		mono: true,
 		rows: 8,
 		placeholder: CSS_PLACEHOLDER,
-		"aria-label": "Custom CSS"
-	}), unbalanced && /* @__PURE__ */ React.createElement("p", { style: text(10, "var(--color-label-yellow)") }, "Unbalanced braces — the CSS is applied as far as the browser can parse it."), /* @__PURE__ */ React.createElement("p", { style: text(10, ui.tokens.textMuted) }, "Applied live, after the preset and tweaks. Hooks: ", HOOKS.map((h) => h.selector).join(" · "), ". The README describes each one."));
+		"aria-label": "Custom CSS",
+		title: `Applied live, after the preset and tweaks. Hooks: ${HOOKS.map((h) => h.selector).join(" · ")}. The README describes each one.`
+	})));
 }
 function PreferencesPanel() {
 	const [config, setConfig] = React.useState(() => getConfig());
@@ -580,7 +561,6 @@ function PreferencesPanel() {
 		...latest.current,
 		customCss
 	}), [commit]);
-	if (!hasStylesheetApi()) return /* @__PURE__ */ React.createElement("p", { style: text(11, ui.tokens.textSecondary) }, "Input Styling needs Safelight ", REQUIRED_APP_VERSION, " or newer, which added the stylesheet API extensions restyle controls through. Nothing is applied until you update.");
 	const preset = getPreset(config.preset);
 	const effective = resolveTweaks(config);
 	const dirty = isDirty(config);
@@ -588,10 +568,7 @@ function PreferencesPanel() {
 	return /* @__PURE__ */ React.createElement(ui.Stack, {
 		gap: 12,
 		style: { maxWidth: 560 }
-	}, /* @__PURE__ */ React.createElement("p", { style: text(11, ui.tokens.textSecondary) }, "Restyle Safelight's sliders, checkboxes, switches, buttons and fields: pick a preset, adjust any single aspect, or write your own CSS."), /* @__PURE__ */ React.createElement(ui.Field, {
-		label: "Preset",
-		hint: "Choosing a preset clears the tweaks below; custom CSS is kept."
-	}, /* @__PURE__ */ React.createElement(ui.Select, {
+	}, /* @__PURE__ */ React.createElement(ui.Field, { label: "Preset" }, /* @__PURE__ */ React.createElement(ui.Select, {
 		value: config.preset,
 		onChange: (id) => commit(clearOverrides({
 			...config,
@@ -601,18 +578,16 @@ function PreferencesPanel() {
 			value: p.id,
 			label: p.label
 		})),
-		ariaLabel: "Preset"
-	}), /* @__PURE__ */ React.createElement("p", { style: {
-		...text(10, ui.tokens.textMuted),
-		marginTop: 4
-	} }, preset.description, dirty ? " • modified" : "")), /* @__PURE__ */ React.createElement(Preview, null), /* @__PURE__ */ React.createElement(ui.Section, {
+		ariaLabel: "Preset",
+		title: `${preset.description} Choosing a preset clears the tweaks; custom CSS is kept.`
+	})), /* @__PURE__ */ React.createElement(Preview, null), /* @__PURE__ */ React.createElement(ui.Section, {
 		title: "Tweaks",
-		right: dirty ? /* @__PURE__ */ React.createElement(ui.Button, {
+		right: /* @__PURE__ */ React.createElement(ui.Button, {
 			size: "sm",
 			onClick: () => commit(clearOverrides(config)),
-			title: "Clear every override (keeps the preset and custom CSS)"
-		}, "Reset tweaks") : null
-	}, /* @__PURE__ */ React.createElement(ui.Stack, { gap: 2 }, /* @__PURE__ */ React.createElement(ChoiceRow, {
+			...reserveWhen(!dirty, "Clear every override (keeps the preset and custom CSS)")
+		}, "Reset tweaks")
+	}, /* @__PURE__ */ React.createElement(ui.Stack, { gap: 16 }, /* @__PURE__ */ React.createElement(ChoiceRow, {
 		tweakKey: "corners",
 		config,
 		onChange: setTweak("corners")

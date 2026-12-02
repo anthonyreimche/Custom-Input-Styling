@@ -19,7 +19,7 @@ Safelight is the stock look and compiles to no CSS at all. A **Preview** card un
 
 ## Tweaks
 
-Each row defaults to *From preset*; choose a value to override just that aspect. Overridden rows show a bar on the left and the preset line reads "modified"; **Reset tweaks** clears them all. Choosing a different preset also clears them (custom CSS is kept).
+Each row defaults to *From preset*; choose a value to override just that aspect. Overridden rows show a bar on the left and a ↺ that puts back the preset value; **Reset tweaks** clears them all. Choosing a different preset also clears them (custom CSS is kept).
 
 - **Corners** — square / rounded / pill, for buttons, text and number fields, the dropdown trigger, segmented controls, slider tracks and the switch.
 - **Slider knob** — none / round / square / pointed / line. Applies to the Develop sliders (and the marker on the HSL gradient tracks) and to the native range sliders in Preferences.
@@ -64,7 +64,7 @@ The tweaks compile to a stylesheet against the hooks above, your custom CSS is a
 
 Custom HTML is deliberately not supported: the controls stay Safelight's own, so their keyboard handling and accessibility never depend on a style pack.
 
-Requires Safelight **2.5.4** or newer (the release that added the stylesheet API and the styling hooks). On an older build the extension installs, but applies nothing and says so in its Preferences section.
+Requires Safelight **3.2.9** or newer (the release that added the kit checkbox the Preview card uses).
 
 ## Build
 
@@ -80,7 +80,7 @@ npm run install-local  # build + copy into Safelight's plugins directory
 
 React is provided by the host at runtime via `api.react` and is never bundled.
 
-To iterate in the app: Extensions ▸ Dev ▸ Choose folder… and point it at the folder that contains this repo, then ↻ Reload the row after each `npm run build`. The Preferences section appears under Settings ▸ Extensions ▸ Input Styling.
+To iterate in the app: Extensions ▸ Dev ▸ Choose folder… and point it at the folder that contains this repo, then ↻ Reload the row after each `npm run build`. The section appears under Preferences ▸ Extensions ▸ Input Styling.
 
 ## Licence
 

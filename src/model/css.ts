@@ -41,14 +41,17 @@ function rule(selector: string, declarations: Declarations): string {
   return `${selector} {\n${body}\n}`;
 }
 
+// A selector list holding one selector the engine doesn't know is dropped
+// whole, and Chromium rejects ::-moz-*, so each vendor pseudo-element gets a
+// rule of its own.
 function cornersRules(corners: Corners): string[] {
   if (corners === "rounded") return [];
   if (corners === "square") {
     return [
-      rule(
-        `${PUSH_BUTTONS}, ${FIELDS}, .sl-select, .sl-segmented, .sl-slider-track, .sl-slider-fill, .sl-slider, .sl-slider::-moz-range-track`,
-        { "border-radius": "0" },
-      ),
+      rule(`${PUSH_BUTTONS}, ${FIELDS}, .sl-select, .sl-segmented, .sl-slider-track, .sl-slider-fill, .sl-slider`, {
+        "border-radius": "0",
+      }),
+      rule(".sl-slider::-moz-range-track", { "border-radius": "0" }),
       rule(".sl-switch-track, .sl-switch-knob", { "border-radius": "2px" }),
     ];
   }
@@ -96,7 +99,10 @@ function knobRules(knob: Knob, size: number, trackSize: number): string[] {
 
 function trackRules(size: number): string[] {
   if (size === STOCK.trackSize) return [];
-  return [rule(".sl-slider-track, .sl-slider, .sl-slider::-moz-range-track", { height: `${size}px` })];
+  return [
+    rule(".sl-slider-track, .sl-slider", { height: `${size}px` }),
+    rule(".sl-slider::-moz-range-track", { height: `${size}px` }),
+  ];
 }
 
 function checkboxRules(checkbox: Checkbox, corners: Corners): string[] {
