@@ -46,6 +46,7 @@ function stubUi() {
     Stack: flex("column"),
     Row: flex("row"),
     tokens: Object.fromEntries(TOKENS.map((k) => [k, `var(--${k})`])),
+    gradients: { hue: () => "linear-gradient(to right, hue-ramp)" },
   };
 }
 
@@ -79,7 +80,12 @@ function makeApi({ config } = {}) {
     ui: stubUi(),
     components: {
       Slider: (p) =>
-        h("div", { className: "slider" }, h("label", null, p.label), h("input", { type: "range", value: p.value, readOnly: true })),
+        h(
+          "div",
+          { className: "slider", "data-track": p.trackBackground },
+          h("label", null, p.label),
+          h("input", { type: "range", value: p.value, readOnly: true }),
+        ),
     },
   };
   return api;
@@ -152,6 +158,10 @@ for (const preset of ["safelight", "classic", "precise", "soft"]) {
   const text = textOutsideTags(html);
   for (const label of LABELS) assert.ok(html.includes(label), `${preset}: panel shows "${label}"`);
   assert.ok(html.includes('class="slider"'), `${preset}: preview renders the app Slider`);
+  assert.ok(
+    html.includes('data-track="linear-gradient(to right, hue-ramp)"'),
+    `${preset}: preview shows a colour slider on the core hue gradient`,
+  );
   assert.ok(html.includes("<h4>Preview</h4>"), `${preset}: preview sits in a kit Section`);
   assert.ok(html.includes('class="kit-checkbox"'), `${preset}: preview checkbox is the kit Checkbox`);
   assert.ok(!/font-size/i.test(html), `${preset}: no inline type sizes in the panel`);

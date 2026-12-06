@@ -222,15 +222,15 @@ const HOOKS = [
 	},
 	{
 		selector: ".sl-slider-track, .sl-slider-fill",
-		what: "Develop slider track and filled bar"
+		what: "Develop slider track and filled bar (a gradient slider's track is the same, with no fill)"
 	},
 	{
 		selector: ".sl-slider-thumb",
-		what: "Develop slider knob at the value (display: none until you show it)"
+		what: "Develop slider knob at the value, a gradient slider's included (display: none on a plain track until you show it)"
 	},
 	{
 		selector: ".sl-slider-marker",
-		what: "value marker on gradient (HSL) tracks"
+		what: "marks a gradient (colour) slider's knob, shown by default"
 	},
 	{
 		selector: ".sl-slider-value, .sl-slider-label",
@@ -252,6 +252,10 @@ const HOOKS = [
 const PUSH_BUTTONS = "button:not(.sl-switch):not(.sl-select)";
 const FIELDS = "input:not([type=\"checkbox\"]):not([type=\"radio\"]):not([type=\"range\"]):not([type=\"color\"]), textarea";
 const KNOB_FACE = "var(--color-text-primary)";
+/** A pentagon pointing down at the track. */
+const POINTED = "polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%)";
+/** Edges a knob on a colour ramp, so it reads on any hue in any theme. */
+const GRADIENT_KNOB_EDGE = "0 0 0 1px var(--color-surface-0)";
 function rule(selector, declarations) {
 	return `${selector} {\n${Object.entries(declarations).map(([property, value]) => `  ${property}: ${value};`).join("\n")}\n}`;
 }
@@ -269,8 +273,23 @@ function knobShape(knob) {
 		case "round": return { "border-radius": "50%" };
 		case "square": return { "border-radius": "2px" };
 		case "line": return { "border-radius": "1px" };
-		case "pointed": return { "clip-path": "polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%)" };
+		case "pointed": return {
+			"border-radius": "0",
+			"clip-path": POINTED
+		};
 	}
+}
+function pointedMarkerEdge() {
+	return [rule(".sl-slider-marker", {
+		background: "var(--color-surface-0)",
+		"box-shadow": "none"
+	}), rule(".sl-slider-marker::before", {
+		content: "\"\"",
+		position: "absolute",
+		inset: "1px",
+		background: KNOB_FACE,
+		"clip-path": POINTED
+	})];
 }
 function knobRules(knob, size, trackSize) {
 	if (knob === "none") return [];
@@ -282,11 +301,11 @@ function knobRules(knob, size, trackSize) {
 		...knobShape(knob)
 	};
 	return [
-		rule(".sl-slider-thumb", {
+		rule(".sl-slider-thumb, .sl-slider-marker", {
 			display: "block",
 			...face
 		}),
-		rule(".sl-slider-marker", face),
+		...knob === "pointed" ? pointedMarkerEdge() : [rule(".sl-slider-marker", { "box-shadow": GRADIENT_KNOB_EDGE })],
 		rule(".sl-slider::-webkit-slider-thumb", {
 			"-webkit-appearance": "none",
 			appearance: "none",
@@ -412,6 +431,7 @@ function saveConfig(config) {
 //#region src/ui/Preview.tsx
 function Preview() {
 	const [exposure, setExposure] = React.useState(25);
+	const [hue, setHue] = React.useState(200);
 	const [checked, setChecked] = React.useState(true);
 	const [on, setOn] = React.useState(true);
 	const [amount, setAmount] = React.useState(50);
@@ -422,6 +442,13 @@ function Preview() {
 		min: -100,
 		max: 100,
 		onChange: setExposure
+	}), /* @__PURE__ */ React.createElement(Slider, {
+		label: "Hue",
+		value: hue,
+		min: 0,
+		max: 360,
+		trackBackground: ui.gradients.hue(),
+		onChange: setHue
 	}), /* @__PURE__ */ React.createElement(ui.Row, {
 		gap: 12,
 		wrap: true

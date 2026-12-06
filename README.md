@@ -15,16 +15,16 @@ Preferences ▸ Extensions ▸ Input Styling. Pick one, then adjust anything bel
 | **Precise** | square | pointed | 10 / 4 px | styled | large |
 | **Soft** | pill | round | 14 / 8 px | styled | subtle |
 
-Safelight is the stock look and compiles to no CSS at all. A **Preview** card under the picker shows a real Develop slider, a checkbox, a switch, buttons and a number field, so you can judge a preset without leaving Preferences (the dialogue's own controls restyle live too).
+Safelight is the stock look and compiles to no CSS at all. A **Preview** card under the picker shows a real Develop slider and a colour (hue) slider, a checkbox, a switch, buttons and a number field, so you can judge a preset without leaving Preferences (the dialogue's own controls restyle live too).
 
 ## Tweaks
 
 Each row defaults to *From preset*; choose a value to override just that aspect. Overridden rows show a bar on the left and a ↺ that puts back the preset value; **Reset tweaks** clears them all. Choosing a different preset also clears them (custom CSS is kept).
 
 - **Corners** — square / rounded / pill, for buttons, text and number fields, the dropdown trigger, segmented controls, slider tracks and the switch.
-- **Slider knob** — none / round / square / pointed / line. Applies to the Develop sliders (and the marker on the HSL gradient tracks) and to the native range sliders in Preferences.
+- **Slider knob** — none / round / square / pointed / line. Applies to the Develop sliders, colour sliders on a gradient track included, and to the native range sliders in Preferences. On a gradient the knob is edged in the theme's base surface so it reads on any hue. With *None*, a colour slider still shows where its value is, as a line in the theme's text colour.
 - **Knob size** — 8–16 px (disabled while the knob is *None*).
-- **Track thickness** — 2–10 px.
+- **Track thickness** — 2–10 px, for plain and colour sliders alike.
 - **Checkboxes** — *Native* keeps the OS checkbox; *Styled* draws a box and tick from the theme colours, with corners following the Corners setting.
 - **Focus zoom** — off / subtle / large: the slider value field and number inputs scale up (1.2× / 1.45×) while focused, so what you type is easy to read.
 
@@ -39,9 +39,9 @@ The **Custom CSS** box is appended after the preset and tweaks and applied live 
 | `.sl-select` | Dropdown trigger. |
 | `.sl-switch`, `.sl-switch-track`, `.sl-switch-knob` | Toggle switch, its track and knob; `[aria-checked="true"]` on the switch marks the on state. |
 | `.sl-slider-wrap` | The Develop slider's track area (16 px tall, `position: relative`). |
-| `.sl-slider-track`, `.sl-slider-fill` | The track and the filled bar up to the value. |
-| `.sl-slider-thumb` | A knob positioned at the value. Hidden by default: set `display: block`, a size and a shape. |
-| `.sl-slider-marker` | The value marker on gradient (HSL) tracks. |
+| `.sl-slider-track`, `.sl-slider-fill` | The track and the filled bar up to the value. A colour slider's gradient sits on the same `.sl-slider-track`, with no fill. |
+| `.sl-slider-thumb` | A knob positioned at the value, on plain and colour sliders alike. Hidden by default on a plain track: set `display: block`, a size and a shape. |
+| `.sl-slider-marker` | Also on a colour slider's knob, which shows by default as a line in `--color-text-primary` edged in `--color-surface-0`. Any rule replaces that look. |
 | `.sl-slider-value`, `.sl-slider-label` | The slider's numeric field (`:focus` while typing) and label. |
 | `.sl-slider` | Native range inputs (Preferences); style `::-webkit-slider-thumb` for the knob. |
 | `input[type="checkbox"]`, `input[type="text"]`, `input[type="number"]`, `textarea` | Native fields. |
@@ -64,7 +64,7 @@ The tweaks compile to a stylesheet against the hooks above, your custom CSS is a
 
 Custom HTML is deliberately not supported: the controls stay Safelight's own, so their keyboard handling and accessibility never depend on a style pack.
 
-Requires Safelight **3.2.9** or newer (the release that added the kit checkbox the Preview card uses).
+Requires Safelight **3.2.10** or newer (the release where colour sliders share the plain slider's track and knob, and that added the hue gradient the Preview card uses).
 
 ## Build
 

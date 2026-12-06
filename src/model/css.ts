@@ -18,9 +18,9 @@ export const HOOKS: readonly Hook[] = [
   { selector: ".sl-segmented", what: "segmented control container" },
   { selector: ".sl-select", what: "dropdown trigger" },
   { selector: ".sl-switch, .sl-switch-track, .sl-switch-knob", what: "toggle switch, its track and its knob" },
-  { selector: ".sl-slider-track, .sl-slider-fill", what: "Develop slider track and filled bar" },
-  { selector: ".sl-slider-thumb", what: "Develop slider knob at the value (display: none until you show it)" },
-  { selector: ".sl-slider-marker", what: "value marker on gradient (HSL) tracks" },
+  { selector: ".sl-slider-track, .sl-slider-fill", what: "Develop slider track and filled bar (a gradient slider's track is the same, with no fill)" },
+  { selector: ".sl-slider-thumb", what: "Develop slider knob at the value, a gradient slider's included (display: none on a plain track until you show it)" },
+  { selector: ".sl-slider-marker", what: "marks a gradient (colour) slider's knob, shown by default" },
   { selector: ".sl-slider-value, .sl-slider-label", what: "the slider's numeric field and label" },
   { selector: ".sl-slider", what: "native range inputs (Preferences)" },
   { selector: 'input[type="checkbox"]', what: "checkboxes" },
@@ -31,6 +31,10 @@ const PUSH_BUTTONS = "button:not(.sl-switch):not(.sl-select)";
 const FIELDS =
   'input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), textarea';
 const KNOB_FACE = "var(--color-text-primary)";
+/** A pentagon pointing down at the track. */
+const POINTED = "polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%)";
+/** Edges a knob on a colour ramp, so it reads on any hue in any theme. */
+const GRADIENT_KNOB_EDGE = "0 0 0 1px var(--color-surface-0)";
 
 type Declarations = Record<string, string>;
 
@@ -67,9 +71,23 @@ function knobShape(knob: Exclude<Knob, "none">): Declarations {
     case "line":
       return { "border-radius": "1px" };
     case "pointed":
-      // A pentagon pointing down at the track.
-      return { "clip-path": "polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%)" };
+      return { "border-radius": "0", "clip-path": POINTED };
   }
+}
+
+// clip-path cuts off a box-shadow, so the pointed knob's edge on a colour ramp
+// is a ring: the marker is the base surface and its face sits a pixel inside.
+function pointedMarkerEdge(): string[] {
+  return [
+    rule(".sl-slider-marker", { background: "var(--color-surface-0)", "box-shadow": "none" }),
+    rule(".sl-slider-marker::before", {
+      content: '""',
+      position: "absolute",
+      inset: "1px",
+      background: KNOB_FACE,
+      "clip-path": POINTED,
+    }),
+  ];
 }
 
 function knobRules(knob: Knob, size: number, trackSize: number): string[] {
@@ -82,8 +100,8 @@ function knobRules(knob: Knob, size: number, trackSize: number): string[] {
     ...knobShape(knob),
   };
   return [
-    rule(".sl-slider-thumb", { display: "block", ...face }),
-    rule(".sl-slider-marker", face),
+    rule(".sl-slider-thumb, .sl-slider-marker", { display: "block", ...face }),
+    ...(knob === "pointed" ? pointedMarkerEdge() : [rule(".sl-slider-marker", { "box-shadow": GRADIENT_KNOB_EDGE })]),
     // WebKit lays the thumb out from the top of the track box; the negative
     // margin centres it. Gecko centres on its own.
     rule(".sl-slider::-webkit-slider-thumb", {

@@ -8,13 +8,13 @@
 // every apply goes through compileCss → api.registerStylesheet, re-registering
 // the same sheet id so the host swaps the CSS in place.
 
-import type { SafelightAPI, UIKit } from "./safelight";
+import type { SafelightAPI } from "./safelight";
 import { resolveTweaks, sanitizeConfig, type Config } from "./model/config.ts";
 import { compileCss } from "./model/css.ts";
 
 export let React!: typeof import("react");
 export let api!: SafelightAPI;
-export let ui!: UIKit;
+export let ui!: SafelightAPI["ui"];
 
 export const CONFIG_KEY = "config";
 export const STYLESHEET_ID = "com.safelight.input-styling.controls";

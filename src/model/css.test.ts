@@ -75,6 +75,53 @@ has(compileCss(tweaks({ knob: "pointed" }), ""), "clip-path: polygon(");
   lacks(css, "clip-path");
 }
 
+// ── gradient sliders ─────────────────────────────────────────────────────────
+// From Safelight 3.2.10 a gradient (colour) slider is the plain slider with a
+// gradient in place of the fill: the same .sl-slider-track, and the same
+// .sl-slider-thumb knob, also marked .sl-slider-marker. Every knob and track
+// rule reaches it, and on a colour ramp the knob is edged in the theme's base
+// surface so it reads on any hue.
+
+const selectorsOf = (css: string, declaration: string): string[] =>
+  [...css.matchAll(/(?<=^|\})\s*([^{}]+)\{([^{}]*)\}/g)]
+    .filter(([, , body]) => body.includes(declaration))
+    .map(([, selector]) => selector.trim());
+
+for (const knob of ["round", "square", "pointed", "line"] as const) {
+  const css = compileCss(tweaks({ knob, knobSize: 14 }), "");
+  const shown = selectorsOf(css, "display: block");
+  assert.ok(
+    shown.some((s) => s.split(",").map((p) => p.trim()).includes(".sl-slider-thumb")),
+    `${knob}: the knob rule shapes every slider's .sl-slider-thumb, a gradient slider's included`,
+  );
+  const sized = selectorsOf(css, "height: 14px");
+  assert.ok(sized.some((s) => s.includes(".sl-slider-marker")), `${knob}: the gradient knob takes the chosen size`);
+  const edged = selectorsOf(css, "box-shadow: 0 0 0 1px var(--color-surface-0)");
+  if (knob === "pointed") {
+    assert.deepEqual(edged, [], "pointed: a box-shadow is clipped away by the polygon, so the edge is a ring instead");
+    assert.ok(selectorsOf(css, "background: var(--color-surface-0)").includes(".sl-slider-marker"), "pointed: the marker is the ring");
+    const inner = selectorsOf(css, "inset: 1px");
+    assert.deepEqual(inner, [".sl-slider-marker::before"], "pointed: the face sits one pixel inside the ring");
+    assert.ok(selectorsOf(css, "clip-path: polygon(").includes(".sl-slider-marker::before"), "pointed: the inner face takes the same shape");
+  } else {
+    assert.deepEqual(edged, [".sl-slider-marker"], `${knob}: only the gradient knob is edged, in the theme's base surface`);
+    assert.ok(
+      css.indexOf("box-shadow: 0 0 0 1px var(--color-surface-0)") > css.indexOf(".sl-slider-thumb"),
+      `${knob}: the edge comes after the knob face, so it wins on a gradient`,
+    );
+  }
+  assert.ok(
+    selectorsOf(css, "border-radius:").some((s) => s.includes(".sl-slider-marker")),
+    `${knob}: the marker's own rounding is replaced, never left to the stock 9999px`,
+  );
+}
+{
+  const css = compileCss(tweaks({ trackSize: 3, corners: "square" }), "");
+  assert.ok(selectorsOf(css, "height: 3px").some((s) => s.includes(".sl-slider-track")), "thickness reaches every .sl-slider-track");
+  assert.ok(selectorsOf(css, "border-radius: 0").some((s) => s.includes(".sl-slider-track")), "corners reach every .sl-slider-track");
+}
+lacks(compileCss(tweaks({ knob: "none" }), ""), ".sl-slider-marker");
+
 // ── track ────────────────────────────────────────────────────────────────────
 
 {
@@ -174,6 +221,8 @@ assert.equal(braceBalance("/* { */ a { b: c }"), 0, "braces inside comments don'
 // ── hooks reference ──────────────────────────────────────────────────────────
 
 assert.ok(HOOKS.some((h) => h.selector === ".sl-slider-thumb"));
+assert.match(HOOKS.find((h) => h.selector === ".sl-slider-thumb")!.what, /gradient/, "the knob hook says it covers gradient sliders");
+assert.match(HOOKS.find((h) => h.selector.startsWith(".sl-slider-track"))!.what, /gradient/, "the track hook says it covers gradient sliders");
 assert.ok(HOOKS.some((h) => h.selector.includes("checkbox")));
 assert.ok(HOOKS.every((h) => h.selector.length > 0 && h.what.length > 0));
 
