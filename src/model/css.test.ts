@@ -31,7 +31,6 @@ assert.equal(compileCss(STOCK, ""), "", "the stock look emits no CSS at all");
     ".sl-switch-knob",
     ".sl-slider-track",
     ".sl-slider-fill",
-    ".sl-slider",
     ".sl-select",
     ".sl-segmented",
     "textarea",
@@ -56,8 +55,6 @@ lacks(compileCss(tweaks({ knob: "none", knobSize: 16 }), ""), ".sl-slider-thumb"
     "width: 12px",
     "height: 12px",
     "border-radius: 50%",
-    ".sl-slider::-webkit-slider-thumb",
-    ".sl-slider::-moz-range-thumb",
     ".sl-slider-marker",
     "var(--color-text-primary)",
   );
@@ -77,10 +74,12 @@ has(compileCss(tweaks({ knob: "pointed" }), ""), "clip-path: polygon(");
 
 // ── gradient sliders ─────────────────────────────────────────────────────────
 // From Safelight 3.2.10 a gradient (colour) slider is the plain slider with a
-// gradient in place of the fill: the same .sl-slider-track, and the same
+// gradient in place of the fill: the same .sl-slider-track, a .sl-slider-veil
+// past the value so the ramp reads as the filled bar, and the same hidden
 // .sl-slider-thumb knob, also marked .sl-slider-marker. Every knob and track
 // rule reaches it, and on a colour ramp the knob is edged in the theme's base
-// surface so it reads on any hue.
+// surface so it reads on any hue. A knob leaves the veil, as it leaves the
+// plain slider's fill.
 
 const selectorsOf = (css: string, declaration: string): string[] =>
   [...css.matchAll(/(?<=^|\})\s*([^{}]+)\{([^{}]*)\}/g)]
@@ -121,12 +120,25 @@ for (const knob of ["round", "square", "pointed", "line"] as const) {
   assert.ok(selectorsOf(css, "border-radius: 0").some((s) => s.includes(".sl-slider-track")), "corners reach every .sl-slider-track");
 }
 lacks(compileCss(tweaks({ knob: "none" }), ""), ".sl-slider-marker");
+for (const knob of ["none", "round", "square", "pointed", "line"] as const) {
+  lacks(compileCss(tweaks({ knob, corners: "square", trackSize: 3 }), ""), ".sl-slider-veil");
+}
+
+// ── marker strips ────────────────────────────────────────────────────────────
+// Core's MarkerStrip (Levels' points, a focal range, Zones' borders) is a graph
+// in the curve editors' look, not a slider: no preset or tweak reaches it.
+
+for (const preset of PRESETS) {
+  for (const knob of ["none", "round", "square", "pointed", "line"] as const) {
+    lacks(compileCss({ ...preset.tweaks, knob }, ""), "sl-marker-strip", "sl-range");
+  }
+}
 
 // ── track ────────────────────────────────────────────────────────────────────
 
 {
   const css = compileCss(tweaks({ trackSize: 4 }), "");
-  has(css, ".sl-slider-track", "height: 4px", ".sl-slider::-moz-range-track");
+  has(css, ".sl-slider-track", "height: 4px");
 }
 lacks(compileCss(tweaks({ trackSize: 6 }), ""), "height: 6px");
 
@@ -180,10 +192,9 @@ for (const p of PRESETS) {
   else assert.ok(css.length > 0, `${p.id} emits CSS`);
 }
 
-// ── vendor pseudo-elements ───────────────────────────────────────────────────
-// A browser drops a whole rule when any selector in its list is invalid there,
-// and Chromium rejects ::-moz-*, Gecko ::-webkit-*. Each such selector must
-// stand in a rule of its own, or the rest of the list never applies.
+// ── one slider ───────────────────────────────────────────────────────────────
+// From Safelight 3.2.10 every slider, Preferences' included, is the app's own
+// Slider: there is no native range slider left to style.
 
 {
   const variants: Tweaks[] = [
@@ -193,19 +204,10 @@ for (const p of PRESETS) {
   ];
   for (const t of variants) {
     const css = compileCss(t, "");
-    for (const [, selector] of css.matchAll(/(?:^|\})\s*([^{}]+)\{/g)) {
-      if (!/::-(moz|webkit)-/.test(selector)) continue;
-      assert.ok(!selector.includes(","), `vendor pseudo-element shares a selector list: ${selector.trim()}`);
-    }
+    lacks(css, "::-webkit-slider-thumb", "::-moz-range");
+    assert.ok(!/\.sl-slider(?![-\w])/.test(css), "no rule for a native range slider");
   }
-}
-{
-  const css = compileCss(tweaks({ corners: "square" }), "");
-  has(css, ".sl-slider::-moz-range-track {\n  border-radius: 0;");
-}
-{
-  const css = compileCss(tweaks({ trackSize: 4 }), "");
-  has(css, ".sl-slider::-moz-range-track {\n  height: 4px;");
+  assert.ok(HOOKS.every((h) => !/\.sl-slider(?![-\w])/.test(h.selector)), "no hook names a native range slider");
 }
 
 // ── braceBalance (the panel's only validation of custom CSS) ─────────────────
@@ -223,6 +225,9 @@ assert.equal(braceBalance("/* { */ a { b: c }"), 0, "braces inside comments don'
 assert.ok(HOOKS.some((h) => h.selector === ".sl-slider-thumb"));
 assert.match(HOOKS.find((h) => h.selector === ".sl-slider-thumb")!.what, /gradient/, "the knob hook says it covers gradient sliders");
 assert.match(HOOKS.find((h) => h.selector.startsWith(".sl-slider-track"))!.what, /gradient/, "the track hook says it covers gradient sliders");
+assert.match(HOOKS.find((h) => h.selector === ".sl-slider-veil")?.what ?? "", /gradient/, "the veil hook says it is a gradient slider's");
+assert.match(HOOKS.find((h) => h.selector === ".sl-slider-marker")!.what, /hidden/, "the marker hook says it is hidden until shown");
+assert.ok(HOOKS.every((h) => !h.selector.includes("sl-marker-strip") && !h.selector.includes("sl-range")), "no hook names a marker strip");
 assert.ok(HOOKS.some((h) => h.selector.includes("checkbox")));
 assert.ok(HOOKS.every((h) => h.selector.length > 0 && h.what.length > 0));
 

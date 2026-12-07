@@ -18,11 +18,11 @@ export const HOOKS: readonly Hook[] = [
   { selector: ".sl-segmented", what: "segmented control container" },
   { selector: ".sl-select", what: "dropdown trigger" },
   { selector: ".sl-switch, .sl-switch-track, .sl-switch-knob", what: "toggle switch, its track and its knob" },
-  { selector: ".sl-slider-track, .sl-slider-fill", what: "Develop slider track and filled bar (a gradient slider's track is the same, with no fill)" },
-  { selector: ".sl-slider-thumb", what: "Develop slider knob at the value, a gradient slider's included (display: none on a plain track until you show it)" },
-  { selector: ".sl-slider-marker", what: "marks a gradient (colour) slider's knob, shown by default" },
+  { selector: ".sl-slider-track, .sl-slider-fill", what: "every slider's track and filled bar (a gradient slider's track is the same, with no fill)" },
+  { selector: ".sl-slider-veil", what: "dims a gradient (colour) slider's ramp past the value, so the ramp up to it reads as the filled bar" },
+  { selector: ".sl-slider-thumb", what: "every slider's knob at the value, a gradient slider's included (display: none until you show it)" },
+  { selector: ".sl-slider-marker", what: "marks a gradient (colour) slider's knob, hidden until a knob rule shows it" },
   { selector: ".sl-slider-value, .sl-slider-label", what: "the slider's numeric field and label" },
-  { selector: ".sl-slider", what: "native range inputs (Preferences)" },
   { selector: 'input[type="checkbox"]', what: "checkboxes" },
   { selector: 'input[type="text"], input[type="number"], textarea', what: "text and number fields" },
 ];
@@ -45,17 +45,13 @@ function rule(selector: string, declarations: Declarations): string {
   return `${selector} {\n${body}\n}`;
 }
 
-// A selector list holding one selector the engine doesn't know is dropped
-// whole, and Chromium rejects ::-moz-*, so each vendor pseudo-element gets a
-// rule of its own.
 function cornersRules(corners: Corners): string[] {
   if (corners === "rounded") return [];
   if (corners === "square") {
     return [
-      rule(`${PUSH_BUTTONS}, ${FIELDS}, .sl-select, .sl-segmented, .sl-slider-track, .sl-slider-fill, .sl-slider`, {
+      rule(`${PUSH_BUTTONS}, ${FIELDS}, .sl-select, .sl-segmented, .sl-slider-track, .sl-slider-fill`, {
         "border-radius": "0",
       }),
-      rule(".sl-slider::-moz-range-track", { "border-radius": "0" }),
       rule(".sl-switch-track, .sl-switch-knob", { "border-radius": "2px" }),
     ];
   }
@@ -90,7 +86,7 @@ function pointedMarkerEdge(): string[] {
   ];
 }
 
-function knobRules(knob: Knob, size: number, trackSize: number): string[] {
+function knobRules(knob: Knob, size: number): string[] {
   if (knob === "none") return [];
   const face: Declarations = {
     width: `${knob === "line" ? 2 : size}px`,
@@ -102,25 +98,12 @@ function knobRules(knob: Knob, size: number, trackSize: number): string[] {
   return [
     rule(".sl-slider-thumb, .sl-slider-marker", { display: "block", ...face }),
     ...(knob === "pointed" ? pointedMarkerEdge() : [rule(".sl-slider-marker", { "box-shadow": GRADIENT_KNOB_EDGE })]),
-    // WebKit lays the thumb out from the top of the track box; the negative
-    // margin centres it. Gecko centres on its own.
-    rule(".sl-slider::-webkit-slider-thumb", {
-      "-webkit-appearance": "none",
-      appearance: "none",
-      border: "none",
-      "margin-top": `${(trackSize - size) / 2}px`,
-      ...face,
-    }),
-    rule(".sl-slider::-moz-range-thumb", { border: "none", ...face }),
   ];
 }
 
 function trackRules(size: number): string[] {
   if (size === STOCK.trackSize) return [];
-  return [
-    rule(".sl-slider-track, .sl-slider", { height: `${size}px` }),
-    rule(".sl-slider::-moz-range-track", { height: `${size}px` }),
-  ];
+  return [rule(".sl-slider-track", { height: `${size}px` })];
 }
 
 function checkboxRules(checkbox: Checkbox, corners: Corners): string[] {
@@ -196,7 +179,7 @@ export function braceBalance(css: string): number {
 export function compileCss(tweaks: Tweaks, customCss: string): string {
   const rules = [
     ...cornersRules(tweaks.corners),
-    ...knobRules(tweaks.knob, tweaks.knobSize, tweaks.trackSize),
+    ...knobRules(tweaks.knob, tweaks.knobSize),
     ...trackRules(tweaks.trackSize),
     ...checkboxRules(tweaks.checkbox, tweaks.corners),
     ...focusRules(tweaks.focusZoom),

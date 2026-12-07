@@ -222,23 +222,23 @@ const HOOKS = [
 	},
 	{
 		selector: ".sl-slider-track, .sl-slider-fill",
-		what: "Develop slider track and filled bar (a gradient slider's track is the same, with no fill)"
+		what: "every slider's track and filled bar (a gradient slider's track is the same, with no fill)"
+	},
+	{
+		selector: ".sl-slider-veil",
+		what: "dims a gradient (colour) slider's ramp past the value, so the ramp up to it reads as the filled bar"
 	},
 	{
 		selector: ".sl-slider-thumb",
-		what: "Develop slider knob at the value, a gradient slider's included (display: none on a plain track until you show it)"
+		what: "every slider's knob at the value, a gradient slider's included (display: none until you show it)"
 	},
 	{
 		selector: ".sl-slider-marker",
-		what: "marks a gradient (colour) slider's knob, shown by default"
+		what: "marks a gradient (colour) slider's knob, hidden until a knob rule shows it"
 	},
 	{
 		selector: ".sl-slider-value, .sl-slider-label",
 		what: "the slider's numeric field and label"
-	},
-	{
-		selector: ".sl-slider",
-		what: "native range inputs (Preferences)"
 	},
 	{
 		selector: "input[type=\"checkbox\"]",
@@ -261,11 +261,7 @@ function rule(selector, declarations) {
 }
 function cornersRules(corners) {
 	if (corners === "rounded") return [];
-	if (corners === "square") return [
-		rule(`${PUSH_BUTTONS}, ${FIELDS}, .sl-select, .sl-segmented, .sl-slider-track, .sl-slider-fill, .sl-slider`, { "border-radius": "0" }),
-		rule(".sl-slider::-moz-range-track", { "border-radius": "0" }),
-		rule(".sl-switch-track, .sl-switch-knob", { "border-radius": "2px" })
-	];
+	if (corners === "square") return [rule(`${PUSH_BUTTONS}, ${FIELDS}, .sl-select, .sl-segmented, .sl-slider-track, .sl-slider-fill`, { "border-radius": "0" }), rule(".sl-switch-track, .sl-switch-knob", { "border-radius": "2px" })];
 	return [rule(`${PUSH_BUTTONS}, ${FIELDS}, .sl-select, .sl-segmented`, { "border-radius": "9999px" })];
 }
 function knobShape(knob) {
@@ -291,37 +287,20 @@ function pointedMarkerEdge() {
 		"clip-path": POINTED
 	})];
 }
-function knobRules(knob, size, trackSize) {
+function knobRules(knob, size) {
 	if (knob === "none") return [];
-	const face = {
+	return [rule(".sl-slider-thumb, .sl-slider-marker", {
+		display: "block",
 		width: `${knob === "line" ? 2 : size}px`,
 		height: `${size}px`,
 		background: KNOB_FACE,
 		"box-shadow": "0 1px 2px rgba(0, 0, 0, 0.4)",
 		...knobShape(knob)
-	};
-	return [
-		rule(".sl-slider-thumb, .sl-slider-marker", {
-			display: "block",
-			...face
-		}),
-		...knob === "pointed" ? pointedMarkerEdge() : [rule(".sl-slider-marker", { "box-shadow": GRADIENT_KNOB_EDGE })],
-		rule(".sl-slider::-webkit-slider-thumb", {
-			"-webkit-appearance": "none",
-			appearance: "none",
-			border: "none",
-			"margin-top": `${(trackSize - size) / 2}px`,
-			...face
-		}),
-		rule(".sl-slider::-moz-range-thumb", {
-			border: "none",
-			...face
-		})
-	];
+	}), ...knob === "pointed" ? pointedMarkerEdge() : [rule(".sl-slider-marker", { "box-shadow": GRADIENT_KNOB_EDGE })]];
 }
 function trackRules(size) {
 	if (size === STOCK.trackSize) return [];
-	return [rule(".sl-slider-track, .sl-slider", { height: `${size}px` }), rule(".sl-slider::-moz-range-track", { height: `${size}px` })];
+	return [rule(".sl-slider-track", { height: `${size}px` })];
 }
 function checkboxRules(checkbox, corners) {
 	if (checkbox === "native") return [];
@@ -389,7 +368,7 @@ function braceBalance(css) {
 function compileCss(tweaks, customCss) {
 	return [[
 		...cornersRules(tweaks.corners),
-		...knobRules(tweaks.knob, tweaks.knobSize, tweaks.trackSize),
+		...knobRules(tweaks.knob, tweaks.knobSize),
 		...trackRules(tweaks.trackSize),
 		...checkboxRules(tweaks.checkbox, tweaks.corners),
 		...focusRules(tweaks.focusZoom)

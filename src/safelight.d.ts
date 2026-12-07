@@ -6,7 +6,7 @@
 // functions for their types only; reach those through `api`.
 // Safelight 3.2.10. GPL-3.0-only.
 
-import type { ButtonHTMLAttributes, CSSProperties, ComponentType, DOMAttributes, DragEvent, InputHTMLAttributes, JSX, MemoExoticComponent, MouseEvent, MouseEventHandler, ReactNode, Ref, RefObject, TextareaHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, CSSProperties, ComponentType, DOMAttributes, DragEvent, InputHTMLAttributes, JSX, KeyboardEvent, MemoExoticComponent, MouseEvent, MouseEventHandler, ReactNode, Ref, RefObject, TextareaHTMLAttributes } from "react";
 import type { StoreApi, UseBoundStore } from "zustand";
 
 // src/extensions/api/library.ts
@@ -414,6 +414,13 @@ export interface EditSnapshot {
      *  the history, or before its first step when `to` is null. */
     local?: {
         to: number | null;
+    };
+    /** Set on a step that turned panel `panelId`'s own switch
+     *  (PanelContribution.switch) on or off: it reads as its label alone, whatever
+     *  else the switch set with it. Needs Safelight 3.2.10. */
+    panelSwitch?: {
+        panelId: string;
+        on: boolean;
     };
 }
 
@@ -1140,6 +1147,11 @@ export interface ParamDisplay {
     /** The most decimals shown; trailing zeros are dropped. Default: those of
      *  the range's step as shown, else 2. */
     decimals?: number;
+    /** Names for a value that picks one of a few choices: `options[n]` names a
+     *  stored n, counting from 0, so `["Off", "Colour", "B&W"]` shows a stored 1
+     *  as "Colour". A value no option names shows as a number, and so does a
+     *  change (`ParamFormatOptions.change`): show the value after it instead. */
+    options?: string[];
 }
 
 /** api.params.format's options. Needs Safelight 3.2.10. */
@@ -2396,6 +2408,11 @@ export interface SafelightAPI {
     components: {
         Panel: (props: PanelProps) => JSX.Element;
         Slider: (props: SliderProps) => JSX.Element;
+        /** Markers on a graph strip, in the curve editors' look: black, grey and
+         *  white points on a histogram, a focal range over the photo's depths. A
+         *  press moves the nearest marker to the pointer; a `span` between two
+         *  drags both. See MarkerStripProps. Needs Safelight 3.2.10. */
+        MarkerStrip: (props: MarkerStripProps) => JSX.Element;
         Histogram: (props: HistogramProps) => JSX.Element;
         CurveEditor: (props: CurveEditorProps) => JSX.Element;
         /** A curve through nodes for a panel of your own, such as a hue curve or
@@ -2413,6 +2430,39 @@ export interface SafelightAPI {
          *  and over it, and `axisGradient` is a strip that names the x axis.
          *  Needs Safelight 3.2.9. */
         NodeCurveEditor: typeof NodeCurveEditor;
+        /** Curves over fixed bands for a panel of your own, such as a noise
+         *  profile per wavelet scale or a gain per exposure octave, in the node
+         *  curve editor's look. A drag pulls the active curve toward the pointer
+         *  as far as `radius` reaches (a ring shows it; with `onRadiusChange` the
+         *  wheel sets it), by a Gaussian of each band's distance, a `weight` of
+         *  your own, or a `step` model of your own. The other curves are drawn
+         *  faintly; `onActiveChange` lets hovering and T pick among the
+         *  `pickable` ones. `onPositionsChange` adds a strip to move the inner
+         *  bands, `readout` a row with the band's value to read and type,
+         *  `labels` words on the plot's edges, `paintBackground` a backdrop such
+         *  as a histogram. Double-click calls `onReset`. With Keyboard canvas
+         *  editing on, Up and Down nudge the selected band. `onChange` is live
+         *  through a gesture and `onCommit` names the edit once it ends. See
+         *  BandCurveEditorProps. Needs Safelight 3.2.10. */
+        BandCurveEditor: typeof BandCurveEditor;
+        /** A hue and saturation wheel with a puck, its hue and saturation fields,
+         *  and an optional `level` slider under it, such as a colour grade's
+         *  brightness. Drag or click to set the colour (Shift for fine control),
+         *  double-click to put the puck back at `defaultValue` (the centre), and
+         *  the arrows step hue and saturation. A click waits a double-click's time
+         *  before its `onCommit`, so a double-click's reset is one undo step. The
+         *  disc is drawn through your `toRgb` at `lightness`, as ColourField draws,
+         *  and the puck wears a gradient slider's marker, so the theme and input
+         *  styling reach it. Needs Safelight 3.2.10. */
+        ColourWheel: typeof ColourWheel;
+        /** A square board of colour cells with points to drag, such as a
+         *  split-tone's shadow and highlight tints on an a/b board: hover picks
+         *  the point under the pointer and a drag moves it (Shift for fine
+         *  control), double-click calls `onReset` with the picked point (or null),
+         *  the arrows nudge it and Page Up and Page Down pick another. Points wear
+         *  the colour wheel's puck; `tone` keeps one light or dark. Needs
+         *  Safelight 3.2.10. */
+        ColourPlane: typeof ColourPlane;
         Rating: typeof Rating;
         Thumbnail: MemoExoticComponent<(props: ThumbnailProps) => JSX.Element>;
         /** The Library's list-view row (thumbnail, name, flags, rating, dimensions,
@@ -3350,8 +3400,23 @@ export interface SafelightAPI {
         /** A ring of `radius` px around `at` to drag, such as how far a control
          *  point reaches, drawn as HandleLine is. Only the ring takes a press,
          *  6 px either side of it, so a dot inside a small ring keeps its own;
-         *  its cursor is "crop-resize-ew" by default. Needs Safelight 3.2.9. */
+         *  its cursor is "crop-resize-ew" by default. Needs Safelight 3.2.9.
+         *  From 3.2.10 a line or ring can be `dashed`, a line's grab can reach
+         *  `grab` px either side, a dot can show a `swatch` colour or a `glyph`
+         *  ("remove", "split"), and any handle given a `label` takes the keyboard
+         *  focus and `onKeyDown`, read out as a button or, with `role="slider"`,
+         *  a slider saying `valueText`. */
         HandleRing: typeof HandleRing;
+        /** An outline through `points` on the photo, drawn as HandleLine is:
+         *  `closed` for a box or a triangle, `filled` for a small marker (filled
+         *  with the mark, dimmed as a dot is until lit), `dashed` for a guide.
+         *  With `onPointerDown` it takes a press along its outline, or anywhere on
+         *  it when filled. Needs Safelight 3.2.10. */
+        HandleShape: typeof HandleShape;
+        /** A few words on the photo at `at`, in the handles' colours (the theme's
+         *  text colour haloed in its base surface), centred unless `anchor` says;
+         *  a mark only, the pointer passes through. Needs Safelight 3.2.10. */
+        HandleLabel: typeof HandleLabel;
         /** Whole steps from wheel events, for a value that moves a step a notch:
          *  `push` each wheel event and move by what it returns, positive for a
          *  scroll up. A mouse notch is a step whatever the display scale makes of
@@ -7592,9 +7657,10 @@ export interface SliderProps {
     /** Narrow label and value, for tight columns. */
     compact?: boolean;
     /** CSS background for the track (e.g. a hue gradient from
-     *  `api.ui.gradients`), drawn in place of the filled bar, with the knob
-     *  showing the value. From Safelight 3.2.10 it sits on the plain slider's own
-     *  track, with its knob. */
+     *  `api.ui.gradients`), drawn in place of the filled bar. From Safelight
+     *  3.2.10 it sits on the plain slider's own track: the ramp up to the value
+     *  is the filled bar, veiled past it, and a knob shows only where an input
+     *  style shows the plain slider's. */
     trackBackground?: string;
     onChange: (value: number) => void;
     onCommit?: () => void;
@@ -7617,6 +7683,93 @@ export interface SliderProps {
      *  is clamped to the range. Needs Safelight 3.2.10; older builds keep every
      *  typed value. */
     allowOverRange?: boolean;
+}
+
+/** Markers on a graph strip, as a levels histogram's black, grey and white
+ *  points: in the curve editors' look and the theme's curve colours, not a
+ *  slider's, so input styles leave it alone. Each handle is a marker line
+ *  across the strip with a grip under it. A press moves the nearest handle to
+ *  the pointer and the drag follows it; of stacked handles, a press right of
+ *  them takes the later one. Each handle takes focus, and the arrow keys step
+ *  it (ten times as far with Shift or Page Up and Down; Home and End go to its
+ *  bounds). `onChange` is live through a gesture and `onCommit` comes once
+ *  when it ends, or when a key is let go. Needs Safelight 3.2.10. */
+export interface MarkerStripProps {
+    /** Names the control for screen readers; it isn't shown. */
+    label: string;
+    /** The handles' values, left to right as drawn. */
+    values: readonly number[];
+    /** Default 0. */
+    min?: number;
+    /** Default 100. */
+    max?: number;
+    /** Values land on multiples of it from `min`. Default 0, which leaves them
+     *  where the pointer puts them. */
+    step?: number;
+    /** How far an arrow key moves a handle. Default `step`, or a hundredth of
+     *  the track without one. */
+    keyStep?: number;
+    /** Keeps the handles in order, at least this far apart. Without it each
+     *  handle moves over the whole track, and your `onChange` applies any rule
+     *  between them. */
+    minGap?: number;
+    /** Each handle's accessible name. Default `label` and the handle's number. */
+    handleLabels?: readonly string[];
+    /** A handle's value as a screen reader reads it, such as "128" for 0.5. */
+    formatValue?: (value: number) => string;
+    /** CSS background for a band along the strip's foot, such as a ramp of
+     *  what the handles set. */
+    gradient?: string;
+    /** The graph the markers stand on, such as a histogram of what the strip
+     *  spans: it fills the strip's width, at its own height. */
+    backdrop?: ReactNode;
+    /** Two handles, by index, whose span is tinted and draggable: a press
+     *  between them moves both and keeps the gap. It takes focus too, and the
+     *  arrow keys move it. */
+    span?: readonly [number, number];
+    /** With `span`, a press outside the span centres the span there, rather
+     *  than moving the nearest handle to it. */
+    spanJumps?: boolean;
+    /** The span's accessible name. Default `label`. */
+    spanLabel?: string;
+    /** Called with all the values and the handle that moved, or "span" when the
+     *  span moved both of its handles. */
+    onChange: (values: number[], moved: number | "span") => void;
+    onCommit?: () => void;
+    /** Tooltip for the control. Default a drag hint. */
+    title?: string;
+    /** Dimmed, out of reach of the pointer and keyboard. */
+    disabled?: boolean;
+    /** Which handle a press at `value` takes, by index, or null for none (a
+     *  press then does nothing). Default the nearest handle. */
+    pick?: (value: number) => number | null;
+    /** False takes a pressed handle where it is, so a click alone moves
+     *  nothing and only the drag moves it. Default true: the handle goes to
+     *  the pointer at once. */
+    pressMoves?: boolean;
+    /** Called when a press takes a handle, before it moves, as to place a
+     *  marker on a border that had none. */
+    onGrab?: (index: number) => void;
+    /** Whether a handle is drawn, as only the borders that carry a marker. A
+     *  hidden handle can still be taken by a press. Default every handle. */
+    handleShown?: (index: number) => boolean;
+    /** With `handleShown`, a hidden handle shows while the pointer is where a
+     *  press would take it. */
+    revealOnHover?: boolean;
+    /** A focused handle's keys, before the strip's own: call
+     *  `preventDefault` to keep a key from stepping it, as Delete removing a
+     *  marker. */
+    onHandleKeyDown?: (index: number, e: KeyboardEvent<HTMLElement>) => void;
+    /** More keys, space-separated, that the app's shortcuts leave to a focused
+     *  handle, such as "Delete Backspace". */
+    ownKeys?: string;
+    /** A right-click on the control, with the value under the pointer. Call
+     *  `preventDefault` to keep the browser's menu shut. */
+    onContextMenu?: (value: number, e: MouseEvent<HTMLElement>) => void;
+    /** The wheel over the control, as to change how many handles there are.
+     *  Called from a listener that isn't passive, so `preventDefault` keeps
+     *  the panel from scrolling. */
+    onWheel?: (e: WheelEvent) => void;
 }
 
 /** Tonal zones across the histogram, left (dark) to right (light). */
@@ -7882,6 +8035,29 @@ export interface SegmentedControlProps {
     disabled?: boolean;
 }
 
+export interface TabOption {
+    value: string;
+    /** Text, or text with a Badge such as a count. */
+    label: ReactNode;
+    title?: string;
+}
+
+/** A strip of tabs over a view that switches what is under it, the chosen tab
+ *  underlined in the accent. One tab stop: the arrow keys, Home and End move
+ *  along the tabs and choose as they go, and the app's shortcuts leave those
+ *  keys to the strip while it has focus. Draw the chosen tab's content
+ *  yourself. Needs Safelight 3.2.10. */
+export interface TabsProps {
+    value: string;
+    onChange: (value: string) => void;
+    tabs: TabOption[];
+    /** The tablist's accessible name. */
+    ariaLabel?: string;
+    /** At the strip's end, outside the tabs: a control of your own, such as a
+     *  pop-out button. */
+    right?: ReactNode;
+}
+
 export interface ColourSwatch {
     id: string;
     /** The swatch's tooltip and the name a screen reader gives it. */
@@ -7903,6 +8079,26 @@ export interface ColourSwatchesProps {
     disabled?: boolean;
     /** Names the row as a group to a screen reader. */
     ariaLabel?: string;
+}
+
+/** A hex colour as a small swatch that opens a picker in a popover. Needs
+ *  Safelight 3.2.10. */
+export interface ColourSwatchPickerProps {
+    /** The colour as hex: `#rrggbb`, or `#rrggbbaa` with alpha; `#rgb` and
+     *  `#rgba` read too. */
+    value: string;
+    /** Live while a drag lasts, and once for a key or a typed hex: lower-case
+     *  `#rrggbb`, or `#rrggbbaa` for a colour that isn't opaque with `alpha`. */
+    onChange(hex: string): void;
+    /** A drag ended, or a key or a typed hex changed the colour. */
+    onCommit?(): void;
+    /** The swatch's accessible name, such as "Accent colour". */
+    label: string;
+    /** Adds an opacity bar, and the hex field takes 8 digits. */
+    alpha?: boolean;
+    /** The swatch's tooltip; "Choose the <label>" by default. */
+    title?: string;
+    disabled?: boolean;
 }
 
 /** The eyedropper button for a tool that marks or reads a colour from the
@@ -8108,6 +8304,14 @@ export interface ListRowProps extends Omit<ButtonHTMLAttributes<HTMLButtonElemen
     label: ReactNode;
     /** Muted text at the row's end, such as a count or what a step changed. */
     detail?: ReactNode;
+    /** A second line under the label, inside the main button, in small muted
+     *  text that wraps rather than being cut, such as who wrote a value or why
+     *  a stage failed. Needs Safelight 3.2.10. */
+    subtitle?: ReactNode;
+    /** How deep the row sits under the rows before it, such as a stage under
+     *  its extension: each level insets it 12px. Default 0. Needs Safelight
+     *  3.2.10. */
+    indent?: number;
     /** Before the label, inside the main button: a colour swatch or a kind's
      *  icon. Not for a control; use `onToggleVisible` or `actions`. */
     leading?: ReactNode;
@@ -8301,10 +8505,17 @@ export interface UIKit {
      *  covers. Needs Safelight 3.2.9. */
     Checkbox: (props: CheckboxProps) => JSX.Element;
     SegmentedControl: (props: SegmentedControlProps) => JSX.Element;
+    /** A tab strip over a view, the chosen tab underlined in the accent; see
+     *  TabsProps. Needs Safelight 3.2.10. */
+    Tabs: (props: TabsProps) => JSX.Element;
     /** The eyedropper button, core's icon and the label "Picker". Needs Safelight 3.2.10. */
     PickerButton: (props: PickerButtonProps) => JSX.Element;
     /** A row of colour swatches, one chosen. Needs Safelight 3.2.10. */
     ColourSwatches: (props: ColourSwatchesProps) => JSX.Element;
+    /** A hex colour as a small swatch that shows it at its own opacity and
+     *  opens a picker in a popover, with an opacity bar for `alpha`. Needs
+     *  Safelight 3.2.10. */
+    ColourSwatchPicker: (props: ColourSwatchPickerProps) => JSX.Element;
     Field: (props: FieldProps) => JSX.Element;
     Section: (props: SectionProps) => JSX.Element | null;
     Card: (props: CardProps) => JSX.Element;
@@ -8378,6 +8589,23 @@ export interface NodeCurvePlot {
     y(value: number): number;
 }
 
+/** How a value 0..1 sits along the plot's axes: `toPlot` maps it to 0..1
+ *  across the plot and `fromPlot` maps back. Needs Safelight 3.2.10. */
+export interface NodeCurveAxis {
+    toPlot(value: number): number;
+    fromPlot(position: number): number;
+}
+
+/** A line across the plot at an input value. Needs Safelight 3.2.10. */
+export interface NodeCurveMarker {
+    /** The input, 0..1. */
+    x: number;
+    /** The line's colour; the curve's by default. */
+    color?: string;
+    /** Rings the point where the line meets the curve. */
+    onCurve?: boolean;
+}
+
 export interface NodeCurveEditorCommonProps<N extends CurvePoint> {
     /** The curve's nodes, sorted by x, each in 0..1 on both axes. */
     nodes: readonly N[];
@@ -8423,6 +8651,47 @@ export interface NodeCurveEditorCommonProps<N extends CurvePoint> {
     /** Draw over the curve and its nodes, such as a picked colour's place on
      *  the axis. */
     paintOverlay?(ctx: CanvasRenderingContext2D, plot: NodeCurvePlot): void;
+    /** Both axes drawn through a scale of your own, such as a log scale that
+     *  spreads out the shadows. The grid's quarters, the curve, the nodes, the
+     *  pointer and `plot.x`/`plot.y` all go through it. Linear by default.
+     *  Needs Safelight 3.2.10. */
+    axis?: NodeCurveAxis;
+    /** The selected node, -1 for none, for a selection you share with controls
+     *  of your own: the editor shows it and asks for every change through
+     *  `onSelect`. Without it the editor keeps its own. Needs Safelight
+     *  3.2.10. */
+    selected?: number;
+    /** The node the editor would select, -1 for none. Needs Safelight 3.2.10. */
+    onSelect?(index: number): void;
+    /** The node under the pointer is selected as the pointer moves, and none
+     *  off the nodes or once the pointer leaves, unless the graph has the
+     *  keyboard focus. Needs Safelight 3.2.10. */
+    selectOnHover?: boolean;
+    /** A node dragged past a neighbour is taken out, as one `"remove"`, and the
+     *  rest of the drag does nothing; the end nodes stop short instead. Needs
+     *  Safelight 3.2.10. */
+    dragPastRemoves?: boolean;
+    /** A right-click or Delete on the first or last node puts it back in its
+     *  corner, (0, 0) or (1, 1), as a `"flatten"`, instead of taking it out.
+     *  Needs Safelight 3.2.10. */
+    endsToCorners?: boolean;
+    /** The least distance in x from a neighbour for a node Ctrl+click adds on
+     *  the curve (`minGap`). Needs Safelight 3.2.10. */
+    addGap?: number;
+    /** What one arrow press moves the selected node, Shift ×10 and Ctrl ×0.1.
+     *  Without it: 0.01, and 0.05 with Shift. Needs Safelight 3.2.10. */
+    keyStep?: number;
+    /** Shift+wheel moves the node under the pointer (or the focused graph's
+     *  selected node) up by this much a notch, one `"move"` once the notches
+     *  stop. Without it the wheel is left to the panel. Needs Safelight
+     *  3.2.10. */
+    wheelStep?: number;
+    /** The selected node as text, shown in the plot's lower right corner.
+     *  Needs Safelight 3.2.10. */
+    readout?(node: N): string;
+    /** Lines across the plot at input values, such as a picked value or the
+     *  input under the pointer on the photo. Needs Safelight 3.2.10. */
+    markers?: readonly NodeCurveMarker[];
 }
 
 /** A node with fields of its own (tangents, say) needs `createNode` to make
@@ -8443,6 +8712,282 @@ export type NodeCurveEditorProps<N extends CurvePoint = CurvePoint> = NodeCurveE
  *  (Shift for larger steps), Page Up and Page Down select, Enter adds and
  *  Delete removes. Needs Safelight 3.2.9. */
 declare function NodeCurveEditor<N extends CurvePoint = CurvePoint>(props: NodeCurveEditorProps<N>): JSX.Element;
+
+// src/ui/components/BandCurveEditor.ts
+
+/** The edit a gesture made, for the history label you commit it under: a
+ *  drag on the plot, a key's nudge, a band moved along the strip, a typed
+ *  value. Needs Safelight 3.2.10. */
+export type BandCurveEdit = "pull" | "nudge" | "position" | "type";
+
+/** One curve the editor draws: a value per band. Needs Safelight 3.2.10. */
+export interface BandCurve {
+    /** One value per band, in the editor's `range`. */
+    values: readonly number[];
+    /** Its name for screen readers, such as "Red" or "Luma threshold". */
+    label: string;
+    /** Its colour; the theme's curve colour by default. */
+    color?: string;
+    /** The curve through `values` at x (0..1) as your stage applies it. It is
+     *  called with the curve's own values and with a drag's trial ones, for
+     *  the reach it draws. Straight lines between the bands by default. */
+    evaluate?(x: number, values: readonly number[]): number;
+    /** The value that changes nothing, drawn across the plot while this curve
+     *  is the active one. */
+    baseline?: number;
+    /** With `onActiveChange`, the pointer hovering nearest it or the T key
+     *  makes it the active curve. */
+    pickable?: boolean;
+    /** Shade the area between the curve and its `baseline` (true; the range's
+     *  bottom without one), a value (a number) or another curve ({ curve:
+     *  index }), faintly in its colour. */
+    fill?: boolean | number | {
+        curve: number;
+    };
+    /** The curve as it applies while the editor is at rest (no pointer on it,
+     *  no gesture, no focus), such as with a strength setting folded in. Its
+     *  band marks hide then, since the values they mark aren't the ones drawn. */
+    evaluateAtRest?(x: number): number;
+}
+
+/** How a drag on the plot reshapes the active curve. "toward" pulls every
+ *  band toward the pointer's height from where the drag began, by `weight`
+ *  of its distance from the press (a Gaussian by default), keeping the grab's
+ *  distance from the curve. "step" adds each move's rise in range units at
+ *  the previous pointer's x (0..1) to the values last handed out; return
+ *  null for a step your model can't make. Needs Safelight 3.2.10. */
+export type BandPull = {
+    kind: "toward";
+    weight?: BandWeight;
+} | {
+    kind: "step";
+    step(values: readonly number[], centre: number, delta: number): number[] | null;
+};
+
+/** The plot inside the editor's canvas, in its CSS px: `x` maps a position
+ *  (0..1) and `y` a value in the editor's range. Needs Safelight 3.2.10. */
+export interface BandCurvePlot {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+    x(position: number): number;
+    y(value: number): number;
+}
+
+/** Words for the plot's edges, such as "coarse" and "fine" across and
+ *  "smooth" and "noisy" up and down. Needs Safelight 3.2.10. */
+export interface BandCurveLabels {
+    top?: string;
+    bottom?: string;
+    left?: string;
+    right?: string;
+}
+
+/** A labelled mark on an axis: `at` is a position (0..1) across, or a value
+ *  of the range up and down. Needs Safelight 3.2.10. */
+export interface BandCurveTick {
+    at: number;
+    label: string;
+}
+
+/** Labels along the plot's top (`x`) and down its right side (`y`), outside
+ *  it. Needs Safelight 3.2.10. */
+export interface BandCurveTicks {
+    x?: readonly BandCurveTick[];
+    y?: readonly BandCurveTick[];
+}
+
+/** Needs Safelight 3.2.10. */
+export interface BandCurveEditorProps {
+    /** The graph's accessible name, such as "Noise curve". */
+    label: string;
+    /** Each band's x in 0..1, ascending, shared by every curve. */
+    positions: readonly number[];
+    /** Drawn together: the active one in full, with its bands marked, the
+     *  others faintly. */
+    curves: readonly BandCurve[];
+    /** The curve the gestures edit (0). */
+    active?: number;
+    /** Lets the pointer and the T key choose among the `pickable` curves. */
+    onActiveChange?(curve: number): void;
+    /** The values at the bottom and top of the plot ([0, 1]). */
+    range?: readonly [number, number];
+    /** How a drag reshapes the curve: { kind: "toward" } by default. */
+    pull?: BandPull;
+    /** How far a drag reaches, in plot widths, drawn as a ring on the curve
+     *  (1 / the number of bands). */
+    radius?: number;
+    /** With `onRadiusChange`, the wheel scales `radius` a tenth a notch inside
+     *  these bounds ([0.01, 1]); up widens it. */
+    radiusBounds?: readonly [number, number];
+    onRadiusChange?(radius: number): void;
+    /** The active curve's values after a gesture, live while it runs. */
+    onChange(values: number[], curve: number): void;
+    /** A gesture finished: commit one undo step for it. */
+    onCommit(edit: BandCurveEdit, curve: number): void;
+    /** Put the curve back; a double-click calls it. */
+    onReset?(curve: number): void;
+    /** Lets the inner bands move along a strip under the plot; the first and
+     *  last stay where they are. */
+    onPositionsChange?(positions: number[]): void;
+    /** The least distance between two bands' positions (0.001). */
+    positionGap?: number;
+    /** Each band's name, for the readout and screen readers: "−3 EV". */
+    bandLabels?: readonly string[];
+    /** A value as the readout and screen readers show it: "+0.40 EV". */
+    formatValue?(value: number): string;
+    /** A row under the plot naming the band under the pointer (or the
+     *  selected one) with its value, which takes a typed value. */
+    readout?: boolean;
+    labels?: BandCurveLabels;
+    /** Numbers along the top and down the right, such as each band's exposure
+     *  and the correction's steps; the plot shrinks to make room. */
+    ticks?: BandCurveTicks;
+    /** A band to ring in the hot ring, such as the one a pointer on the photo
+     *  would change. */
+    highlight?: number;
+    /** The plot's height over its width (0.6). */
+    aspect?: number;
+    /** Draw behind the grid and curves, clipped to the plot, such as a
+     *  histogram. Once it paints, the curves take a halo in the panel's surface
+     *  colour so they stay readable over it. */
+    paintBackground?(ctx: CanvasRenderingContext2D, plot: BandCurvePlot): void;
+    /** Draw over the curves and their marks, such as a picked value's place. */
+    paintOverlay?(ctx: CanvasRenderingContext2D, plot: BandCurvePlot): void;
+    /** Tooltip; a list of the gestures by default. */
+    title?: string;
+    /** Dimmed, with the pointer, wheel and keys ignored. */
+    disabled?: boolean;
+}
+
+/** Curves over fixed bands, shaped by a pull rather than node by node: the
+ *  profile editors of noise and wavelet tools and exposure equalizers. Drag
+ *  on the plot to pull the active curve toward the pointer (the ring shows
+ *  how far it reaches; the wheel sets that), drag in the strip under it to
+ *  move a band, double-click to reset. With Keyboard canvas editing on it is
+ *  a tab stop: Up and Down nudge the selected band (Shift for larger steps),
+ *  Left and Right select another (or move it, when the bands move), Page Up
+ *  and Page Down, Home and End select, and T switches the curve. Needs
+ *  Safelight 3.2.10. */
+declare function BandCurveEditor(props: BandCurveEditorProps): JSX.Element;
+
+// src/ui/components/ColourWheel.ts
+
+/** A wheel's place: hue in degrees, 0 to 360, saturation in percent. */
+export interface ColourWheelValue {
+    hue: number;
+    saturation: number;
+}
+
+/** A slider under the wheel. Needs Safelight 3.2.10. */
+export interface ColourWheelLevel {
+    /** Its name after the wheel's, for the tooltip and screen readers:
+     *  "brightness" names a Shadows wheel's slider "Shadows brightness". */
+    label: string;
+    value: number;
+    min?: number;
+    max?: number;
+    step?: number;
+    /** Double-clicking the track resets to this. */
+    defaultValue?: number;
+    onChange(value: number): void;
+    onCommit?(): void;
+}
+
+export interface ColourWheelProps {
+    /** Shown over the wheel, and names its disc, fields and slider, such as
+     *  "Shadows". */
+    label: string;
+    /** Degrees, 0 to 360: 0 points right and hue runs clockwise, 90 down. */
+    hue: number;
+    /** Percent, 0 at the centre to 100 at the rim. */
+    saturation: number;
+    /** Live while a drag lasts, and once for each key or typed value. */
+    onChange(value: ColourWheelValue): void;
+    /** A gesture ended: commit one undo step. A click waits a double-click's
+     *  time first, so the double-click's reset stands as one step in its
+     *  place; a key press, the pointer leaving the wheel or another wheel's
+     *  press ends the wait at once. */
+    onCommit?(): void;
+    /** Where a double-click puts the puck. The centre by default. */
+    defaultValue?: ColourWheelValue;
+    /** The lightness, in percent, the disc's colours are drawn at. Default 50. */
+    lightness?: number;
+    /** The colour to show for hue, saturation and lightness, display sRGB 0 to
+     *  1, as ColourField takes it. Default: HSL. */
+    toRgb?(hue: number, saturation: number, lightness: number): Rgb;
+    /** A slider under the wheel, such as its brightness. */
+    level?: ColourWheelLevel;
+    /** The widest the disc draws, in CSS px. It fills its column by default,
+     *  and shrinks with a narrower one either way. */
+    maxSize?: number;
+    /** Leave out the hue and saturation fields. */
+    hideValue?: boolean;
+    /** Tooltip on the wheel's label. The disc keeps its own gesture hint, and
+     *  each field names itself. */
+    title?: string;
+}
+
+/** A hue and saturation wheel. Drag or click to set the colour, with Shift
+ *  for fine control; double-click to reset; the arrows step hue (Left and
+ *  Right) and saturation (Up and Down), 10 with Shift. Needs Safelight 3.2.10. */
+declare function ColourWheel(props: ColourWheelProps): import("react").JSX.Element;
+
+// src/ui/components/ColourPlane.ts
+
+/** A point on the plane. Needs Safelight 3.2.10. */
+export interface ColourPlanePoint {
+    /** Its name for screen readers, such as "Shadows". */
+    label: string;
+    /** From -extent at the left to +extent at the right. */
+    x: number;
+    /** From -extent at the bottom to +extent at the top. */
+    y: number;
+    /** "light" or "dark" for a point whose brightness means something, such
+     *  as a highlight and a shadow tint; the theme's marker face otherwise. */
+    tone?: "light" | "dark";
+}
+
+export interface ColourPlaneProps {
+    /** The board's accessible name, such as "Colour board". */
+    label: string;
+    /** Later points draw over earlier ones and win a tie when picked. */
+    points: readonly ColourPlanePoint[];
+    /** Both axes run from -extent to +extent. */
+    extent: number;
+    /** The colour of the cell at `u` from 0 at the left to 1 at the right and
+     *  `v` from 0 at the bottom to 1 at the top, ends included: display sRGB
+     *  0 to 1. */
+    colour(u: number, v: number): Rgb;
+    /** Cells along each side. Default 8. */
+    cells?: number;
+    /** A line joins the points in order. */
+    joined?: boolean;
+    /** How near, in plane units, the pointer picks a point. Default extent / 8. */
+    pickRadius?: number;
+    /** One arrow key's move, in plane units; Shift moves 10 times as far and
+     *  Ctrl a tenth. Default extent / 80. */
+    keyStep?: number;
+    /** Live while a drag lasts, and once for each key. Points come clamped to
+     *  the plane; snap them to a step of your own if you keep one. */
+    onChange(index: number, point: {
+        x: number;
+        y: number;
+    }): void;
+    /** A drag ended, or a run of keys: commit one undo step. */
+    onCommit?(): void;
+    /** A double-click: `index` is the picked point, or null with none picked. */
+    onReset?(index: number | null): void;
+    /** Tooltip for the board, such as what its points set. */
+    title?: string;
+}
+
+/** A board of colours with points to drag. Hover picks the point under the
+ *  pointer and a drag moves it; double-click resets it (or everything, with
+ *  none picked); the arrows nudge the picked point, Page Up and Page Down pick
+ *  the next and previous. Needs Safelight 3.2.10. */
+declare function ColourPlane(props: ColourPlaneProps): import("react").JSX.Element;
 
 // src/ui/components/Rating.ts
 
@@ -9600,8 +10145,9 @@ declare function brushTipThumbnail(tip: BrushTipContribution, edge?: number): st
 // src/modules/develop/OverlayHandles.ts
 
 /** The events a handle's grab passes on. With `onPointerDown` it takes the
- *  pointer; without it the handle is only a mark. Needs Safelight 3.2.9. */
-export type OverlayHandleEvents = Pick<DOMAttributes<SVGElement>, "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel" | "onLostPointerCapture" | "onPointerEnter" | "onPointerLeave" | "onClick" | "onDoubleClick" | "onContextMenu">;
+ *  pointer; without it the handle is only a mark. Needs Safelight 3.2.9;
+ *  `onKeyDown`, `onFocus` and `onBlur` need 3.2.10 and a `label`. */
+export type OverlayHandleEvents = Pick<DOMAttributes<SVGElement>, "onKeyDown" | "onFocus" | "onBlur" | "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel" | "onLostPointerCapture" | "onPointerEnter" | "onPointerLeave" | "onClick" | "onDoubleClick" | "onContextMenu">;
 
 /** What HandleDot, HandleLine and HandleRing share. Needs Safelight 3.2.9. */
 export interface OverlayHandleProps extends OverlayHandleEvents {
@@ -9616,15 +10162,41 @@ export interface OverlayHandleProps extends OverlayHandleEvents {
     cursor?: string;
     /** Tooltip over the grab. */
     title?: string;
+    /** The handle's name for the keyboard and screen readers, such as "Light 2":
+     *  with it the grab takes the focus by Tab, so `onKeyDown` reaches it, and
+     *  while it has the focus the arrow keys are its own, never the app's
+     *  (photo switching). Focus a press gave it, by `focus()` in your
+     *  `onPointerDown`, stays, so keys such as Delete reach it. Needs Safelight 3.2.10. */
+    label?: string;
+    /** How a labelled grab is read out: a "button" by default, or a "slider"
+     *  for a handle that sets a value, its arrow keys reaching `onKeyDown`.
+     *  Needs Safelight 3.2.10. */
+    role?: "button" | "slider";
+    /** A slider's value as it is read out, such as "40 %, 60 %". Needs
+     *  Safelight 3.2.10. */
+    valueText?: string;
 }
 
 export interface HandleDotProps extends OverlayHandleProps {
     at: OverlayPoint;
+    /** A colour the dot shows, such as a light's: it fills the dot, ringed in
+     *  the mark. Needs Safelight 3.2.10. */
+    swatch?: string;
+    /** In place of the dot, on a halo disc: "remove", a cross, for a handle
+     *  whose click takes something away; "split", a two-headed arrow, for the
+     *  knob of a divider dragged sideways. Needs Safelight 3.2.10. */
+    glyph?: "remove" | "split";
 }
 
 export interface HandleLineProps extends OverlayHandleProps {
     from: OverlayPoint;
     to: OverlayPoint;
+    /** Drawn dashed, for a guide rather than something to drag. Needs
+     *  Safelight 3.2.10. */
+    dashed?: boolean;
+    /** How far either side of the line a press takes it, in px: HANDLE_GRAB
+     *  (10) by default. Needs Safelight 3.2.10. */
+    grab?: number;
 }
 
 export interface HandleRingProps extends OverlayHandleProps {
@@ -9632,16 +10204,48 @@ export interface HandleRingProps extends OverlayHandleProps {
     at: OverlayPoint;
     /** In px. */
     radius: number;
+    /** Drawn dashed, for a reach shown rather than dragged. Needs Safelight
+     *  3.2.10. */
+    dashed?: boolean;
+}
+
+/** Needs Safelight 3.2.10. */
+export interface HandleShapeProps extends OverlayHandleProps {
+    /** The outline's corners in order; fewer than two draw nothing. */
+    points: readonly OverlayPoint[];
+    /** Joined back to the first point, as a box or a triangle is. */
+    closed?: boolean;
+    /** Filled with the mark, dimmed as a dot is until lit, such as a small
+     *  marker; otherwise only outlined, as a line is. */
+    filled?: boolean;
+    /** Drawn dashed, for a guide rather than something to drag. */
+    dashed?: boolean;
+}
+
+/** Needs Safelight 3.2.10. */
+export interface HandleLabelProps {
+    /** Where the text sits: its baseline, at its middle unless `anchor` says. */
+    at: OverlayPoint;
+    text: string;
+    anchor?: "start" | "middle" | "end";
 }
 
 /** A point to drag, such as a control point or a line's end. */
-declare function HandleDot({ at, ...props }: HandleDotProps): import("react").JSX.Element;
+declare function HandleDot({ at, swatch, glyph, ...props }: HandleDotProps): import("react").JSX.Element;
 
 /** A line to drag, such as a graduated filter's, or one drawn as a guide. */
-declare function HandleLine({ from, to, ...props }: HandleLineProps): import("react").JSX.Element;
+declare function HandleLine({ from, to, dashed, grab: reach, ...props }: HandleLineProps): import("react").JSX.Element;
 
 /** A ring around a point to drag, such as how far a control point reaches. */
-declare function HandleRing({ at, radius, ...props }: HandleRingProps): import("react").JSX.Element;
+declare function HandleRing({ at, radius, dashed, ...props }: HandleRingProps): import("react").JSX.Element;
+
+/** An outline through points, such as a box drawn on the photo or a small
+ *  marker beside a handle. */
+declare function HandleShape({ points, closed, filled, dashed, ...props }: HandleShapeProps): import("react").JSX.Element | null;
+
+/** A few words on the photo, such as what a press there will do, in the
+ *  handles' colours; a mark only, taking no pointer. */
+declare function HandleLabel({ at, text, anchor }: HandleLabelProps): import("react").JSX.Element;
 
 // src/ui/wheel-steps.ts
 
@@ -10403,6 +11007,13 @@ declare function kelvinFromWhiteBalanceGains(gainR: number, gainG: number, gainB
 // src/catalog/develop-controls.ts
 
 export type ControlUnit = "EV" | "K" | "°";
+
+// src/ui/components/band-curve-edit.ts
+
+/** How much of a pull reaches a band `distance` (in plot widths) from the
+ *  pointer, for a reach of `radius`: 1 at the pointer, falling toward 0.
+ *  Needs Safelight 3.2.10. */
+export type BandWeight = (distance: number, radius: number) => number;
 
 // src/project/change-stamps.ts
 
