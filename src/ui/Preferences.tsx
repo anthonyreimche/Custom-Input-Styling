@@ -29,7 +29,7 @@ import { Preview } from "./Preview.tsx";
 const FROM_PRESET = "preset";
 const COMMIT_DELAY_MS = 300;
 
-const CSS_PLACEHOLDER = `/* e.g. a 12px round knob on every Develop slider */
+const cssPlaceholder = (example: string) => `/* ${example} */
 .sl-slider-thumb {
   display: block;
   width: 12px;
@@ -57,6 +57,7 @@ function TweakRow({
   onReset: () => void;
   children: ReactNode;
 }) {
+  const t = api.i18n.useT();
   return (
     <div
       style={{
@@ -68,7 +69,7 @@ function TweakRow({
         label={
           <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
             {label}
-            <ui.Button size="sm" variant="ghost" onClick={onReset} {...reserveWhen(!overridden, "Back to the preset value")}>
+            <ui.Button size="sm" variant="ghost" onClick={onReset} {...reserveWhen(!overridden, t("Back to the preset value"))}>
               ↺
             </ui.Button>
           </span>
@@ -89,16 +90,17 @@ function ChoiceRow<K extends ChoiceKey>({
   config: Config;
   onChange: (value: Tweaks[K] | undefined) => void;
 }) {
+  const t = api.i18n.useT();
   const labels = OPTION_LABELS[tweakKey];
   const fromPreset = getPreset(config.preset).tweaks[tweakKey];
   const override = config.overrides[tweakKey];
   const options = [
-    { value: FROM_PRESET, label: `From preset · ${labels[fromPreset]}` },
-    ...CHOICES[tweakKey].map((value) => ({ value, label: labels[value] })),
+    { value: FROM_PRESET, label: t("From preset · {value}", { value: t(labels[fromPreset]) }) },
+    ...CHOICES[tweakKey].map((value) => ({ value, label: t(labels[value]) })),
   ];
   return (
     <TweakRow
-      label={TWEAK_LABELS[tweakKey]}
+      label={t(TWEAK_LABELS[tweakKey])}
       overridden={override !== undefined}
       onReset={() => onChange(undefined)}
     >
@@ -106,7 +108,7 @@ function ChoiceRow<K extends ChoiceKey>({
         value={override ?? FROM_PRESET}
         onChange={(v) => onChange(CHOICES[tweakKey].find((choice) => choice === v))}
         options={options}
-        ariaLabel={TWEAK_LABELS[tweakKey]}
+        ariaLabel={t(TWEAK_LABELS[tweakKey])}
       />
     </TweakRow>
   );
@@ -125,11 +127,12 @@ function NumberRow({
   disabled?: boolean;
   onChange: (value: number | undefined) => void;
 }) {
+  const t = api.i18n.useT();
   const override = config.overrides[tweakKey];
   const { min, max } = RANGES[tweakKey];
   return (
     <TweakRow
-      label={`${TWEAK_LABELS[tweakKey]} (px)`}
+      label={t("{label} (px)", { label: t(TWEAK_LABELS[tweakKey]) })}
       overridden={override !== undefined}
       onReset={() => onChange(undefined)}
     >
@@ -140,7 +143,7 @@ function NumberRow({
         step={1}
         width="56px"
         disabled={disabled}
-        aria-label={TWEAK_LABELS[tweakKey]}
+        aria-label={t(TWEAK_LABELS[tweakKey])}
         onChange={onChange}
       />
     </TweakRow>
@@ -148,6 +151,7 @@ function NumberRow({
 }
 
 function CustomCssEditor({ value, onCommit }: { value: string; onCommit: (css: string) => void }) {
+  const t = api.i18n.useT();
   const [draft, setDraft] = React.useState(value);
   const committed = React.useRef(value);
   React.useEffect(() => {
@@ -166,12 +170,12 @@ function CustomCssEditor({ value, onCommit }: { value: string; onCommit: (css: s
   }, [draft, onCommit]);
   const unbalanced = braceBalance(draft) !== 0;
   return (
-    <ui.Section title="Custom CSS">
+    <ui.Section title={t("Custom CSS")}>
       <ui.Field
         hint={
           unbalanced ? (
             <span style={{ color: ui.tokens.warning }}>
-              Unbalanced braces — the CSS is applied as far as the browser can parse it.
+              {t("Unbalanced braces — the CSS is applied as far as the browser can parse it.")}
             </span>
           ) : undefined
         }
@@ -181,9 +185,11 @@ function CustomCssEditor({ value, onCommit }: { value: string; onCommit: (css: s
           onChange={setDraft}
           mono
           rows={8}
-          placeholder={CSS_PLACEHOLDER}
-          aria-label="Custom CSS"
-          title={`Applied live, after the preset and tweaks. Hooks: ${HOOKS.map((h) => h.selector).join(" · ")}. The README describes each one.`}
+          placeholder={cssPlaceholder(t("e.g. a 12px round knob on every Develop slider"))}
+          aria-label={t("Custom CSS")}
+          title={t("Applied live, after the preset and tweaks. Hooks: {hooks}. The README describes each one.", {
+            hooks: HOOKS.map((h) => h.selector).join(" · "),
+          })}
         />
       </ui.Field>
     </ui.Section>
@@ -191,6 +197,7 @@ function CustomCssEditor({ value, onCommit }: { value: string; onCommit: (css: s
 }
 
 export function PreferencesPanel() {
+  const t = api.i18n.useT();
   const [config, setConfig] = React.useState<Config>(() => getConfig());
   React.useEffect(
     () =>
@@ -222,27 +229,29 @@ export function PreferencesPanel() {
 
   return (
     <ui.Stack gap={12} style={{ maxWidth: 560 }}>
-      <ui.Field label="Preset">
+      <ui.Field label={t("Preset")}>
         <ui.Select
           value={config.preset}
           onChange={(id) => commit(clearOverrides({ ...config, preset: getPreset(id).id }))}
-          options={PRESETS.map((p) => ({ value: p.id, label: p.label }))}
-          ariaLabel="Preset"
-          title={`${preset.description} Choosing a preset clears the tweaks; custom CSS is kept.`}
+          options={PRESETS.map((p) => ({ value: p.id, label: t(p.label) }))}
+          ariaLabel={t("Preset")}
+          title={t("{description} Choosing a preset clears the tweaks; custom CSS is kept.", {
+            description: t(preset.description),
+          })}
         />
       </ui.Field>
 
       <Preview />
 
       <ui.Section
-        title="Tweaks"
+        title={t("Tweaks")}
         right={
           <ui.Button
             size="sm"
             onClick={() => commit(clearOverrides(config))}
-            {...reserveWhen(!dirty, "Clear every override (keeps the preset and custom CSS)")}
+            {...reserveWhen(!dirty, t("Clear every override (keeps the preset and custom CSS)"))}
           >
-            Reset tweaks
+            {t("Reset tweaks")}
           </ui.Button>
         }
       >

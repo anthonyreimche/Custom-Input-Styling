@@ -58,6 +58,10 @@ button:not(.sl-switch):not(.sl-select) { border-radius: 9999px; padding-inline: 
 
 Colours come from the theme tokens (`--color-surface-0…4`, `--color-border`, `--color-text-primary/secondary/muted`, `--color-accent`, `--color-slider-fill`), so a custom style follows whichever theme is active.
 
+## Languages
+
+From 1.2.0, on Safelight 3.2.11 or newer, Preferences ▸ Extensions ▸ Input Styling follows Safelight's language: English, French, German, Simplified Chinese and Traditional Chinese. The translations are in `locales/`, keyed by the English text. Your custom CSS and the selectors stay as written.
+
 ## How it works
 
 The tweaks compile to a stylesheet against the hooks above, your custom CSS is appended, and the result is registered with `api.registerStylesheet`. Safelight keeps it as a constructed stylesheet after its own CSS in every window, swaps the CSS in place on each change, and removes it when the extension is disabled or uninstalled. The config (preset, overrides, custom CSS) lives in one persisted setting and is re-applied on load and on change from any window.
@@ -73,7 +77,7 @@ npm install
 npm run build          # bundle → index.js (committed; the store fetches it as-is)
 npm run typecheck      # tsc, no emit
 npm test               # model unit tests (config sanitizing, presets, CSS compiler)
-npm run smoke          # build + mocked-API smoke test (activation, re-apply, panel render)
+npm run smoke          # build + mocked-API smoke test (activation, re-apply, panel render, translations)
 npm run verify         # typecheck + test + smoke
 npm run install-local  # build + copy into Safelight's plugins directory
 ```

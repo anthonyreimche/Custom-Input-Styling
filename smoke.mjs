@@ -2,10 +2,12 @@
 // Mocks the SafelightAPI, drives activate() and checks that the saved config
 // compiles to the registered stylesheet, that changes from any window
 // re-apply, that a host without the stylesheet API degrades gracefully, and
-// that the Preferences panel server-renders across every preset. The pure
-// model (sanitizing, resolving, compiling) is covered by src/model/*.test.ts.
+// that the Preferences panel server-renders across every preset, and that it
+// reads in Safelight's language. The pure model (sanitizing, resolving,
+// compiling) is covered by src/model/*.test.ts.
 
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
 import React from "react";
 import { renderToString } from "react-dom/server";
 
@@ -50,7 +52,17 @@ function stubUi() {
   };
 }
 
-function makeApi({ config } = {}) {
+/** Fills `{name}` placeholders the way core does; plural forms aren't needed here. */
+const fill = (text, values) =>
+  text.replace(/\{(\w+)\}/g, (token, name) => (values?.[name] === undefined ? token : String(values[name])));
+
+function makeApi({ config, language = "en", messages = {} } = {}) {
+  // Every key the extension asked api.i18n for, in any language.
+  const asked = new Set();
+  const t = (key, values) => {
+    asked.add(key);
+    return fill(messages[key] ?? key, values);
+  };
   const settings = new Map();
   if (config !== undefined) settings.set("config", config);
   const listeners = new Set();
@@ -61,6 +73,7 @@ function makeApi({ config } = {}) {
     react: React,
     registered: null,
     sheets,
+    asked,
     registerSettings: (c) => (api.registered = c),
     registerStylesheet: (c) => sheets.push(c),
     unregisterStylesheet: (id) => sheets.push({ id, css: null }),
@@ -76,6 +89,13 @@ function makeApi({ config } = {}) {
     emit: (k, v) => {
       settings.set(k, v);
       listeners.forEach((cb) => cb(k, v));
+    },
+    i18n: {
+      t,
+      useT: () => t,
+      language: () => language,
+      useLanguage: () => language,
+      onChange: () => () => {},
     },
     ui: stubUi(),
     components: {
@@ -207,6 +227,69 @@ for (const preset of ["safelight", "classic", "precise", "soft"]) {
   );
   assert.ok(/brace/i.test(html), "unbalanced custom CSS shows a warning");
   assert.ok(latest(api).css.endsWith("button { color: red"), "the CSS is still applied");
+  mod.deactivate();
+}
+
+// Input Styling in the interface's language (Safelight 3.2.11, #326). Its text
+// is keyed by the English: the panel reads it through api.i18n, and what it
+// registers (Preferences ▸ Input Styling) Safelight translates under the same
+// key. Every locale file translates every key the extension shows.
+{
+  const manifest = JSON.parse(readFileSync(new URL("./safelight.json", import.meta.url), "utf8"));
+  const LOCALES = new URL("./locales/", import.meta.url);
+  const locale = (code) => JSON.parse(readFileSync(new URL(`${code}.json`, LOCALES), "utf8"));
+  const placeholders = (text) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+
+  const files = readdirSync(LOCALES).map((f) => f.replace(/\.json$/, "")).sort();
+  assert.deepEqual([...manifest.languages.available].sort(), files, "declares exactly the locale files it ships");
+  assert.equal(manifest.minAppVersion, "3.2.11", "needs the Safelight that reads them");
+
+  // What it registers, and what the panel asks for in every state it has:
+  // each preset, every tweak overridden, and custom CSS with a brace warning.
+  const keys = new Set([manifest.name]);
+  const states = [
+    ...["safelight", "classic", "precise", "soft"].map((preset) => ({ version: 1, preset, overrides: {}, customCss: "" })),
+    {
+      version: 1,
+      preset: "classic",
+      overrides: { corners: "pill", knob: "pointed", knobSize: 9, trackSize: 3, checkbox: "native", focusZoom: "large" },
+      customCss: "button { color: red ",
+    },
+  ];
+  for (const config of states) {
+    const api = makeApi({ config });
+    mod.activate(api);
+    keys.add(api.registered.title);
+    for (const field of api.registered.fields) keys.add(field.label);
+    render(api);
+    for (const k of api.asked) keys.add(k);
+    mod.deactivate();
+  }
+  const shown = [...keys].sort();
+  for (const code of manifest.languages.available) {
+    const table = locale(code);
+    assert.deepEqual(shown.filter((k) => !(k in table)), [], `${code} is missing keys`);
+    assert.deepEqual(Object.keys(table).filter((k) => !keys.has(k)), [], `${code} has unused keys`);
+    for (const k of shown) assert.deepEqual(placeholders(table[k]), placeholders(k), `${code} ${k}`);
+  }
+
+  // A real render in French: translated labels, the preset tooltip built in one
+  // message, the brace warning and the preview.
+  const fr = locale("fr");
+  const api = makeApi({
+    config: { version: 1, preset: "precise", overrides: { knob: "round" }, customCss: "a {" },
+    language: "fr",
+    messages: fr,
+  });
+  mod.activate(api);
+  const html = render(api);
+  for (const key of ["Slider knob", "Track thickness", "Reset tweaks", "Preview", "Custom CSS"]) {
+    assert.ok(html.includes(fr[key]), `French panel shows "${fr[key]}"`);
+  }
+  assert.ok(html.includes(`${fr["Knob size"]} (px)`), "French number row keeps its unit");
+  assert.ok(html.includes(`${fr["From preset · {value}"].replace("{value}", fr.Pointed)}`), "French from-preset option");
+  assert.ok(html.includes(fr["Unbalanced braces — the CSS is applied as far as the browser can parse it."].replace(/'/g, "&#x27;")), "French brace warning");
+  assert.ok(!html.includes("Slider knob") && !html.includes("Reset tweaks"), "no English left in the French panel");
   mod.deactivate();
 }
 
