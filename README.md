@@ -2,7 +2,7 @@
 
 Restyle [Safelight](https://github.com/anthonyreimche/SafeLight)'s input controls — slider knobs, checkboxes, switches, buttons and fields — from a preset, a few tweaks, or your own CSS.
 
-Themes change Safelight's colours. This extension changes the *shapes*: whether a slider shows a knob and what shape it is, how thick the track is, whether corners are square, rounded or pill, whether checkboxes are the OS ones or drawn to match, and whether a numeric field grows while you type in it. Everything applies instantly, in every window, and disabling the extension puts the stock look back.
+Themes change Safelight's colours. This extension changes the *shapes*: whether a slider shows a knob and what shape it is, how thick the track is, whether corners are square, rounded or pill, whether checkboxes are the OS ones or drawn to match, and whether a numeric field grows while you type in it. It can also set the panel you're using apart from the others. Everything applies instantly, in every window, and disabling the extension puts the stock look back.
 
 ## Presets
 
@@ -27,6 +27,10 @@ Each row defaults to *From preset*; choose a value to override just that aspect.
 - **Track thickness** — 2–10 px, for plain and colour sliders alike. Safelight's **Larger controls** (Preferences ▸ Accessibility) sets every track to 10 px over it.
 - **Checkboxes** — *Native* keeps the OS checkbox; *Styled* draws a box and tick from the theme colours, with corners following the Corners setting.
 - **Focus zoom** — off / subtle / large: the slider value field and number inputs scale up (1.2× / 1.45×) while focused, so what you type is easy to read.
+- **Panel in use** — off / raised. *Raised* gives the panel you last clicked or typed in a small offset and a shadow. It stays raised while you work on the photo, until you use another panel, close it or change module. No other panel moves, and a pinned panel stays pinned; a floating panel gets the shadow alone.
+- **Other panels** — off / greyed. *Greyed* fades the contents of every panel but the one in use a little. They stay readable and work as usual: click one and it becomes the panel in use.
+
+Both panel settings are off in every preset.
 
 ## Custom CSS
 
@@ -44,6 +48,8 @@ The **Custom CSS** box is appended after the preset and tweaks and applied live 
 | `.sl-slider-thumb` | A knob positioned at the value, on plain and colour sliders alike. Hidden by default: set `display: block`, a size and a shape. |
 | `.sl-slider-marker` | Also on a colour slider's knob. It is the plain knob, sized and shaped by your rules, filled `--color-text-primary` and edged in `--color-surface-0`. Any rule replaces that look. |
 | `.sl-slider-value`, `.sl-slider-label` | The slider's numeric field (`:focus` while typing) and label. |
+| `.sl-dock-panel` | Every dock panel: in a side column, a bottom strip or floating. `[data-active]` marks the one last clicked or focused; there is none until you use one. |
+| `.sl-floating-panel` | Also on a floating panel. |
 | `input[type="checkbox"]`, `input[type="text"]`, `input[type="number"]`, `textarea` | Native fields. |
 
 Extension rules cascade after Safelight's own CSS and win over its utility classes without `!important`. Inline styles still win. `@import` is refused.
@@ -68,7 +74,7 @@ The tweaks compile to a stylesheet against the hooks above, your custom CSS is a
 
 Custom HTML is deliberately not supported: the controls stay Safelight's own, so their keyboard handling and accessibility never depend on a style pack.
 
-Requires Safelight **3.2.10** or newer (the release where every slider, colour and Preferences ones included, is the app's one slider, and that added the hue gradient the Preview card uses; its colour shows while Preferences ▸ Interface ▸ Colour in controls is on).
+Requires Safelight **3.3.0** or newer, the release that marks the panel in use. The Preview card's hue slider shows its colour while Preferences ▸ Interface ▸ Colour in controls is on.
 
 ## Build
 

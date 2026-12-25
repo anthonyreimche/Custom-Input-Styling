@@ -1,8 +1,8 @@
 {
   "id": "com.safelight.input-styling",
   "name": "Input Styling",
-  "version": "1.2.0",
-  "description": "Restyle Safelight's controls. Pick a preset (Safelight, Classic, Precise, Soft), then tweak any aspect: square, rounded or pill corners; round, square, pointed or line slider knobs and their size; track thickness; drawn checkboxes; numeric fields that grow while you type. Or write your own CSS against the app's styling hooks.",
+  "version": "1.3.0",
+  "description": "Restyle Safelight's controls. Pick a preset (Safelight, Classic, Precise, Soft), then tweak any aspect: square, rounded or pill corners; round, square, pointed or line slider knobs and their size; track thickness; drawn checkboxes; numeric fields that grow while you type; the panel in use raised, the others greyed. Or write your own CSS against the app's styling hooks.",
   "author": "Anthony Reimche <anthonyreimche@gmail.com>",
   "main": "index.js",
   "categories": ["Interface"],
@@ -24,7 +24,7 @@
     "accessibility"
   ],
   "license": "MIT",
-  "minAppVersion": "3.2.11",
+  "minAppVersion": "3.3.0",
   "languages": {
     "available": ["fr", "de", "zh-Hans", "zh-Hant"]
   }

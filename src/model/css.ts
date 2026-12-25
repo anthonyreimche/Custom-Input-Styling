@@ -5,7 +5,16 @@
 // !important — nothing here uses it. Only aspects that differ from the stock
 // look emit rules, so the Safelight preset compiles to an empty string.
 
-import { STOCK, type Checkbox, type Corners, type FocusZoom, type Knob, type Tweaks } from "./types.ts";
+import {
+  STOCK,
+  type ActivePanel,
+  type Checkbox,
+  type Corners,
+  type FocusZoom,
+  type Knob,
+  type OtherPanels,
+  type Tweaks,
+} from "./types.ts";
 
 export interface Hook {
   selector: string;
@@ -25,6 +34,7 @@ export const HOOKS: readonly Hook[] = [
   { selector: ".sl-slider-value, .sl-slider-label", what: "the slider's numeric field and label" },
   { selector: 'input[type="checkbox"]', what: "checkboxes" },
   { selector: 'input[type="text"], input[type="number"], textarea', what: "text and number fields" },
+  { selector: ".sl-dock-panel", what: "every dock panel, with data-active on the one last pressed or focused" },
 ];
 
 const PUSH_BUTTONS = "button:not(.sl-switch):not(.sl-select)";
@@ -156,6 +166,34 @@ function focusRules(zoom: FocusZoom): string[] {
   ];
 }
 
+// The offset is a pair of margins that cancel out, so no other panel moves. A
+// transform would trap a position: fixed popup inside the panel, and `top` is
+// where a pinned panel sticks. Sticky lifts the panel over its neighbours like
+// relative does, without unsticking a pinned one. A floating window only gets
+// the shadow: its place is read back from the screen when it is dragged.
+function activePanelRules(look: ActivePanel): string[] {
+  if (look === "off") return [];
+  return [
+    rule(".sl-dock-panel[data-active]:not(.sl-floating-panel)", {
+      position: "sticky",
+      "margin-block": "-2px 2px",
+      "box-shadow": "0 0 0 1px var(--color-border), 0 2px 14px rgba(0, 0, 0, 0.6)",
+    }),
+    rule(".sl-floating-panel[data-active]", {
+      "box-shadow": "0 0 0 1px var(--color-border), 0 12px 36px rgba(0, 0, 0, 0.6)",
+    }),
+  ];
+}
+
+// The contents fade, not the panel: a pinned or floating panel's background
+// has to stay opaque over what passes under it.
+function otherPanelsRules(look: OtherPanels): string[] {
+  if (look === "off") return [];
+  return [
+    rule(":root:has(.sl-dock-panel[data-active]) .sl-dock-panel:not([data-active]) > *", { opacity: "0.65" }),
+  ];
+}
+
 /** Open minus close braces outside strings and comments — the panel's only
  *  check on custom CSS (the browser parser recovers from everything else). */
 export function braceBalance(css: string): number {
@@ -183,6 +221,8 @@ export function compileCss(tweaks: Tweaks, customCss: string): string {
     ...trackRules(tweaks.trackSize),
     ...checkboxRules(tweaks.checkbox, tweaks.corners),
     ...focusRules(tweaks.focusZoom),
+    ...activePanelRules(tweaks.activePanel),
+    ...otherPanelsRules(tweaks.otherPanels),
   ];
   return [rules.join("\n\n"), customCss.trim()].filter(Boolean).join("\n\n");
 }

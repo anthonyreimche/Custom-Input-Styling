@@ -30,6 +30,11 @@ for (const p of PRESETS) {
 }
 
 assert.ok(
+  PRESETS.every((p) => p.tweaks.activePanel === "off" && p.tweaks.otherPanels === "off"),
+  "no preset touches the panels",
+);
+
+assert.ok(
   PRESETS.some((p) => p.tweaks.knob === "pointed") &&
     PRESETS.some((p) => p.tweaks.knob === "round") &&
     PRESETS.some((p) => p.tweaks.corners === "square") &&

@@ -6,6 +6,8 @@ export type Corners = "square" | "rounded" | "pill";
 export type Knob = "none" | "round" | "square" | "pointed" | "line";
 export type Checkbox = "native" | "styled";
 export type FocusZoom = "off" | "subtle" | "large";
+export type ActivePanel = "off" | "raised";
+export type OtherPanels = "off" | "greyed";
 
 export interface Tweaks {
   /** Buttons, fields, dropdown trigger, segmented control, slider tracks and
@@ -21,13 +23,24 @@ export interface Tweaks {
   checkbox: Checkbox;
   /** Compact numeric fields scale up while focused. */
   focusZoom: FocusZoom;
+  /** The panel last pressed or focused: a small offset and a shadow. */
+  activePanel: ActivePanel;
+  /** Every panel but that one, once there is one. */
+  otherPanels: OtherPanels;
 }
 
 export type TweakKey = keyof Tweaks;
-export type ChoiceKey = "corners" | "knob" | "checkbox" | "focusZoom";
+export type ChoiceKey = "corners" | "knob" | "checkbox" | "focusZoom" | "activePanel" | "otherPanels";
 export type NumberKey = "knobSize" | "trackSize";
 
-export const CHOICE_KEYS: readonly ChoiceKey[] = ["corners", "knob", "checkbox", "focusZoom"];
+export const CHOICE_KEYS: readonly ChoiceKey[] = [
+  "corners",
+  "knob",
+  "checkbox",
+  "focusZoom",
+  "activePanel",
+  "otherPanels",
+];
 export const NUMBER_KEYS: readonly NumberKey[] = ["knobSize", "trackSize"];
 
 export const CHOICES: { readonly [K in ChoiceKey]: readonly Tweaks[K][] } = {
@@ -35,6 +48,8 @@ export const CHOICES: { readonly [K in ChoiceKey]: readonly Tweaks[K][] } = {
   knob: ["none", "round", "square", "pointed", "line"],
   checkbox: ["native", "styled"],
   focusZoom: ["off", "subtle", "large"],
+  activePanel: ["off", "raised"],
+  otherPanels: ["off", "greyed"],
 };
 
 export const RANGES: { readonly [K in NumberKey]: { min: number; max: number } } = {
@@ -50,6 +65,8 @@ export const STOCK: Tweaks = {
   trackSize: 6,
   checkbox: "native",
   focusZoom: "off",
+  activePanel: "off",
+  otherPanels: "off",
 };
 
 export const TWEAK_LABELS: Record<TweakKey, string> = {
@@ -59,6 +76,13 @@ export const TWEAK_LABELS: Record<TweakKey, string> = {
   trackSize: "Track thickness",
   checkbox: "Checkboxes",
   focusZoom: "Focus zoom",
+  activePanel: "Panel in use",
+  otherPanels: "Other panels",
+};
+
+export const TWEAK_TIPS: Partial<Record<TweakKey, string>> = {
+  activePanel: "Raises the panel you last clicked or typed in, with a small offset and a shadow.",
+  otherPanels: "Greys every panel but the one in use slightly. They stay readable and work as usual.",
 };
 
 export const OPTION_LABELS: { readonly [K in ChoiceKey]: Record<Tweaks[K], string> } = {
@@ -66,4 +90,6 @@ export const OPTION_LABELS: { readonly [K in ChoiceKey]: Record<Tweaks[K], strin
   knob: { none: "None", round: "Round", square: "Square", pointed: "Pointed", line: "Line" },
   checkbox: { native: "Native", styled: "Styled" },
   focusZoom: { off: "Off", subtle: "Subtle", large: "Large" },
+  activePanel: { off: "Off", raised: "Raised" },
+  otherPanels: { off: "Off", greyed: "Greyed" },
 };

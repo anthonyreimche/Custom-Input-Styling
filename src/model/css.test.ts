@@ -174,6 +174,30 @@ has(compileCss(tweaks({ checkbox: "styled", corners: "pill" }), ""), 'input[type
 has(compileCss(tweaks({ focusZoom: "large" }), ""), "scale(1.45)");
 lacks(compileCss(tweaks({ focusZoom: "off" }), ""), "scale(");
 
+// ── panels ───────────────────────────────────────────────────────────────────
+// Safelight marks the panel last pressed or focused: .sl-dock-panel[data-active].
+
+{
+  const css = compileCss(tweaks({ activePanel: "raised" }), "");
+  const docked = ".sl-dock-panel[data-active]:not(.sl-floating-panel)";
+  assert.deepEqual(selectorsOf(css, "margin-block: -2px 2px"), [docked], "the offset keeps the panel's space");
+  assert.deepEqual(selectorsOf(css, "position: sticky"), [docked], "above its neighbours, and a pinned panel still sticks");
+  assert.equal(selectorsOf(css, "box-shadow:").length, 2, "docked and floating panels each have their shadow");
+  // A pinned panel sticks by its inline top, a centred window is placed by its
+  // transform, and either property would trap a position: fixed popup.
+  assert.ok(!/(^|[\s;{])(top|transform|translate|filter|z-index):/.test(css), css);
+}
+{
+  const css = compileCss(tweaks({ otherPanels: "greyed" }), "");
+  assert.deepEqual(
+    selectorsOf(css, "opacity: 0.65"),
+    [":root:has(.sl-dock-panel[data-active]) .sl-dock-panel:not([data-active]) > *"],
+    "greys what is in the other panels, once one is in use; a pinned panel's own background stays opaque",
+  );
+  lacks(css, "pointer-events", "filter");
+}
+for (const preset of PRESETS) lacks(compileCss(preset.tweaks, ""), ".sl-dock-panel");
+
 // ── custom CSS ───────────────────────────────────────────────────────────────
 
 {
@@ -229,6 +253,7 @@ assert.match(HOOKS.find((h) => h.selector === ".sl-slider-veil")?.what ?? "", /g
 assert.match(HOOKS.find((h) => h.selector === ".sl-slider-marker")!.what, /hidden/, "the marker hook says it is hidden until shown");
 assert.ok(HOOKS.every((h) => !h.selector.includes("sl-marker-strip") && !h.selector.includes("sl-range")), "no hook names a marker strip");
 assert.ok(HOOKS.some((h) => h.selector.includes("checkbox")));
+assert.ok(HOOKS.some((h) => h.selector.includes(".sl-dock-panel")));
 assert.ok(HOOKS.every((h) => h.selector.length > 0 && h.what.length > 0));
 
 console.log("css OK");

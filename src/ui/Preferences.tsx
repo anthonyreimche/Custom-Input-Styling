@@ -20,6 +20,7 @@ import {
   OPTION_LABELS,
   RANGES,
   TWEAK_LABELS,
+  TWEAK_TIPS,
   type ChoiceKey,
   type NumberKey,
   type Tweaks,
@@ -92,6 +93,7 @@ function ChoiceRow<K extends ChoiceKey>({
 }) {
   const t = api.i18n.useT();
   const labels = OPTION_LABELS[tweakKey];
+  const tip = TWEAK_TIPS[tweakKey];
   const fromPreset = getPreset(config.preset).tweaks[tweakKey];
   const override = config.overrides[tweakKey];
   const options = [
@@ -109,6 +111,7 @@ function ChoiceRow<K extends ChoiceKey>({
         onChange={(v) => onChange(CHOICES[tweakKey].find((choice) => choice === v))}
         options={options}
         ariaLabel={t(TWEAK_LABELS[tweakKey])}
+        title={tip && t(tip)}
       />
     </TweakRow>
   );
@@ -268,6 +271,8 @@ export function PreferencesPanel() {
           <NumberRow tweakKey="trackSize" config={config} effective={effective} onChange={setTweak("trackSize")} />
           <ChoiceRow tweakKey="checkbox" config={config} onChange={setTweak("checkbox")} />
           <ChoiceRow tweakKey="focusZoom" config={config} onChange={setTweak("focusZoom")} />
+          <ChoiceRow tweakKey="activePanel" config={config} onChange={setTweak("activePanel")} />
+          <ChoiceRow tweakKey="otherPanels" config={config} onChange={setTweak("otherPanels")} />
         </ui.Stack>
       </ui.Section>
 

@@ -3,7 +3,9 @@ const CHOICE_KEYS = [
 	"corners",
 	"knob",
 	"checkbox",
-	"focusZoom"
+	"focusZoom",
+	"activePanel",
+	"otherPanels"
 ];
 const NUMBER_KEYS = ["knobSize", "trackSize"];
 const CHOICES = {
@@ -24,7 +26,9 @@ const CHOICES = {
 		"off",
 		"subtle",
 		"large"
-	]
+	],
+	activePanel: ["off", "raised"],
+	otherPanels: ["off", "greyed"]
 };
 const RANGES = {
 	knobSize: {
@@ -43,7 +47,9 @@ const STOCK = {
 	knobSize: 12,
 	trackSize: 6,
 	checkbox: "native",
-	focusZoom: "off"
+	focusZoom: "off",
+	activePanel: "off",
+	otherPanels: "off"
 };
 const TWEAK_LABELS = {
 	corners: "Corners",
@@ -51,7 +57,13 @@ const TWEAK_LABELS = {
 	knobSize: "Knob size",
 	trackSize: "Track thickness",
 	checkbox: "Checkboxes",
-	focusZoom: "Focus zoom"
+	focusZoom: "Focus zoom",
+	activePanel: "Panel in use",
+	otherPanels: "Other panels"
+};
+const TWEAK_TIPS = {
+	activePanel: "Raises the panel you last clicked or typed in, with a small offset and a shadow.",
+	otherPanels: "Greys every panel but the one in use slightly. They stay readable and work as usual."
 };
 const OPTION_LABELS = {
 	corners: {
@@ -74,6 +86,14 @@ const OPTION_LABELS = {
 		off: "Off",
 		subtle: "Subtle",
 		large: "Large"
+	},
+	activePanel: {
+		off: "Off",
+		raised: "Raised"
+	},
+	otherPanels: {
+		off: "Off",
+		greyed: "Greyed"
 	}
 };
 //#endregion
@@ -95,7 +115,9 @@ const PRESETS = [
 			knobSize: 12,
 			trackSize: 6,
 			checkbox: "styled",
-			focusZoom: "subtle"
+			focusZoom: "subtle",
+			activePanel: "off",
+			otherPanels: "off"
 		}
 	},
 	{
@@ -108,7 +130,9 @@ const PRESETS = [
 			knobSize: 10,
 			trackSize: 4,
 			checkbox: "styled",
-			focusZoom: "large"
+			focusZoom: "large",
+			activePanel: "off",
+			otherPanels: "off"
 		}
 	},
 	{
@@ -121,7 +145,9 @@ const PRESETS = [
 			knobSize: 14,
 			trackSize: 8,
 			checkbox: "styled",
-			focusZoom: "subtle"
+			focusZoom: "subtle",
+			activePanel: "off",
+			otherPanels: "off"
 		}
 	}
 ];
@@ -247,6 +273,10 @@ const HOOKS = [
 	{
 		selector: "input[type=\"text\"], input[type=\"number\"], textarea",
 		what: "text and number fields"
+	},
+	{
+		selector: ".sl-dock-panel",
+		what: "every dock panel, with data-active on the one last pressed or focused"
 	}
 ];
 const PUSH_BUTTONS = "button:not(.sl-switch):not(.sl-select)";
@@ -346,6 +376,18 @@ function focusRules(zoom) {
 		"box-shadow": "0 2px 8px rgba(0, 0, 0, 0.35)"
 	})];
 }
+function activePanelRules(look) {
+	if (look === "off") return [];
+	return [rule(".sl-dock-panel[data-active]:not(.sl-floating-panel)", {
+		position: "sticky",
+		"margin-block": "-2px 2px",
+		"box-shadow": "0 0 0 1px var(--color-border), 0 2px 14px rgba(0, 0, 0, 0.6)"
+	}), rule(".sl-floating-panel[data-active]", { "box-shadow": "0 0 0 1px var(--color-border), 0 12px 36px rgba(0, 0, 0, 0.6)" })];
+}
+function otherPanelsRules(look) {
+	if (look === "off") return [];
+	return [rule(":root:has(.sl-dock-panel[data-active]) .sl-dock-panel:not([data-active]) > *", { opacity: "0.65" })];
+}
 /** Open minus close braces outside strings and comments — the panel's only
 *  check on custom CSS (the browser parser recovers from everything else). */
 function braceBalance(css) {
@@ -371,7 +413,9 @@ function compileCss(tweaks, customCss) {
 		...knobRules(tweaks.knob, tweaks.knobSize),
 		...trackRules(tweaks.trackSize),
 		...checkboxRules(tweaks.checkbox, tweaks.corners),
-		...focusRules(tweaks.focusZoom)
+		...focusRules(tweaks.focusZoom),
+		...activePanelRules(tweaks.activePanel),
+		...otherPanelsRules(tweaks.otherPanels)
 	].join("\n\n"), customCss.trim()].filter(Boolean).join("\n\n");
 }
 //#endregion
@@ -487,6 +531,7 @@ function TweakRow({ label, overridden, onReset, children }) {
 function ChoiceRow({ tweakKey, config, onChange }) {
 	const t = api.i18n.useT();
 	const labels = OPTION_LABELS[tweakKey];
+	const tip = TWEAK_TIPS[tweakKey];
 	const fromPreset = getPreset(config.preset).tweaks[tweakKey];
 	const override = config.overrides[tweakKey];
 	const options = [{
@@ -504,7 +549,8 @@ function ChoiceRow({ tweakKey, config, onChange }) {
 		value: override ?? FROM_PRESET,
 		onChange: (v) => onChange(CHOICES[tweakKey].find((choice) => choice === v)),
 		options,
-		ariaLabel: t(TWEAK_LABELS[tweakKey])
+		ariaLabel: t(TWEAK_LABELS[tweakKey]),
+		title: tip && t(tip)
 	}));
 }
 function NumberRow({ tweakKey, config, effective, disabled, onChange }) {
@@ -626,6 +672,14 @@ function PreferencesPanel() {
 		tweakKey: "focusZoom",
 		config,
 		onChange: setTweak("focusZoom")
+	}), /* @__PURE__ */ React.createElement(ChoiceRow, {
+		tweakKey: "activePanel",
+		config,
+		onChange: setTweak("activePanel")
+	}), /* @__PURE__ */ React.createElement(ChoiceRow, {
+		tweakKey: "otherPanels",
+		config,
+		onChange: setTweak("otherPanels")
 	}))), /* @__PURE__ */ React.createElement(CustomCssEditor, {
 		value: config.customCss,
 		onCommit: commitCss

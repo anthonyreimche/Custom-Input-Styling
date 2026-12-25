@@ -31,6 +31,8 @@ export const PRESETS: readonly Preset[] = [
       trackSize: 6,
       checkbox: "styled",
       focusZoom: "subtle",
+      activePanel: "off",
+      otherPanels: "off",
     },
   },
   {
@@ -45,6 +47,8 @@ export const PRESETS: readonly Preset[] = [
       trackSize: 4,
       checkbox: "styled",
       focusZoom: "large",
+      activePanel: "off",
+      otherPanels: "off",
     },
   },
   {
@@ -58,6 +62,8 @@ export const PRESETS: readonly Preset[] = [
       trackSize: 8,
       checkbox: "styled",
       focusZoom: "subtle",
+      activePanel: "off",
+      otherPanels: "off",
     },
   },
 ];

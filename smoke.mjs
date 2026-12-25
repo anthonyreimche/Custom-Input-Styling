@@ -168,7 +168,8 @@ assert.equal(typeof mod.deactivate, "function", "exports deactivate()");
 // The panel renders across every preset, with the live preview. Explanations
 // live in tooltips, never in help text inside the panel.
 const LABELS = [
-  "Preset", "Corners", "Slider knob", "Knob size (px)", "Track thickness (px)", "Checkboxes", "Focus zoom", "Custom CSS",
+  "Preset", "Corners", "Slider knob", "Knob size (px)", "Track thickness (px)", "Checkboxes", "Focus zoom", "Panel in use", "Other panels",
+  "Custom CSS",
 ];
 const textOutsideTags = (html) => html.replace(/<[^>]*>/g, " ");
 for (const preset of ["safelight", "classic", "precise", "soft"]) {
@@ -195,11 +196,13 @@ for (const preset of ["safelight", "classic", "precise", "soft"]) {
     `${preset}: preset picker tooltip`,
   );
   assert.match(html, /<textarea[^>]*title="Applied live, after the preset and tweaks\. Hooks: /, `${preset}: CSS tooltip`);
+  assert.match(html, /<select[^>]*aria-label="Panel in use"[^>]*title="Raises the panel you last clicked/, `${preset}: raise tooltip`);
+  assert.match(html, /<select[^>]*aria-label="Other panels"[^>]*title="Greys every panel but the one/, `${preset}: grey tooltip`);
   assert.ok(!html.includes("Back to the preset value"), `${preset}: no reset buttons without overrides`);
   // The reset controls keep their space while hidden, so an override doesn't
   // make its row taller or push the rows below it down.
   const hiddenButtons = html.match(/<button[^>]*style="visibility:hidden"[^>]*>[^<]*<\/button>/g) ?? [];
-  assert.equal(hiddenButtons.filter((b) => b.includes("↺")).length, 6, `${preset}: every row reserves its reset button`);
+  assert.equal(hiddenButtons.filter((b) => b.includes("↺")).length, 8, `${preset}: every row reserves its reset button`);
   assert.ok(hiddenButtons.some((b) => b.includes("Reset tweaks")), `${preset}: the section reserves Reset tweaks`);
   assert.ok(hiddenButtons.every((b) => b.includes("aria-hidden=\"true\"") && b.includes("tabindex=\"-1\"")), `${preset}: reserved buttons are out of reach`);
   assert.ok(!/brace/i.test(html), `${preset}: no brace warning for empty CSS`);
@@ -212,7 +215,7 @@ for (const preset of ["safelight", "classic", "precise", "soft"]) {
     config: {
       version: 1,
       preset: "classic",
-      overrides: { corners: "pill", knob: "pointed", knobSize: 9, trackSize: 3, checkbox: "native", focusZoom: "large" },
+      overrides: { corners: "pill", knob: "pointed", knobSize: 9, trackSize: 3, checkbox: "native", focusZoom: "large", activePanel: "raised", otherPanels: "greyed" },
       customCss: "button { color: red ",
     },
   });
@@ -222,7 +225,7 @@ for (const preset of ["safelight", "classic", "precise", "soft"]) {
   assert.ok(!html.includes("visibility:hidden"), "with every tweak overridden, no reset control is hidden");
   assert.equal(
     html.split('title="Back to the preset value"').length - 1,
-    6,
+    8,
     "every overridden row has its own reset button",
   );
   assert.ok(/brace/i.test(html), "unbalanced custom CSS shows a warning");
@@ -242,7 +245,7 @@ for (const preset of ["safelight", "classic", "precise", "soft"]) {
 
   const files = readdirSync(LOCALES).map((f) => f.replace(/\.json$/, "")).sort();
   assert.deepEqual([...manifest.languages.available].sort(), files, "declares exactly the locale files it ships");
-  assert.equal(manifest.minAppVersion, "3.2.11", "needs the Safelight that reads them");
+  assert.equal(manifest.minAppVersion, "3.3.0", "needs the Safelight that marks the panel in use");
 
   // What it registers, and what the panel asks for in every state it has:
   // each preset, every tweak overridden, and custom CSS with a brace warning.
@@ -252,7 +255,7 @@ for (const preset of ["safelight", "classic", "precise", "soft"]) {
     {
       version: 1,
       preset: "classic",
-      overrides: { corners: "pill", knob: "pointed", knobSize: 9, trackSize: 3, checkbox: "native", focusZoom: "large" },
+      overrides: { corners: "pill", knob: "pointed", knobSize: 9, trackSize: 3, checkbox: "native", focusZoom: "large", activePanel: "raised", otherPanels: "greyed" },
       customCss: "button { color: red ",
     },
   ];
